@@ -13,6 +13,14 @@ Diese Datei **ergänzt** die Changelog-Blöcke in den Datei-Headern (`!// MRi:` 
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- Skript 3 (private Gemeindefassung): Vollständigen Upstream-Stand aus `7ac8248` vor der Dateilöschung als Grundlage übernehmen und die private Steuerung gemeinsam genutzter Aktoren ergänzen. Die Upstream-Aktorlistenaufbereitung und Schaltpfade bleiben erhalten; fremder Raumstatus und fremde Aktorzuordnung werden vor jedem AUS aktuell geprüft. Keine zusätzliche Arbeitsliste mit Zeitflags, keine neuen Systemvariablen und keine Änderung des Schaltlistenformats.
+
+### Behoben
+
+- Skript 3: Gemeinsam verwendete Schaltaktoren in S-/HS-Räumen beim normalen Terminende, bei der Nachtschaltung und in der Auffanglogik erst ausschalten, wenn kein anderer Raum mehr einen aktiven Schaltbedarf oder Dauer-Ein hat. Der endende Raum erhält weiterhin Status Aus; weitere eigene Aktoren werden unabhängig behandelt. Kanalobjekt-IDs berücksichtigen unterschiedliche Namen desselben Kanals. Thermostat- und Variablensteuerung sowie direkte Kalender-Sonderbefehle bleiben unverändert. Zugehörige lokale Quellblock-Mocktests und Dokumentation ergänzt.
+
 ## [2026-12-04]
 
 - Skript 1: ChurchDesk iCal. Bei einem Lesefehler einer Ressource werden die Daten der alten Schaltliste übernommen.

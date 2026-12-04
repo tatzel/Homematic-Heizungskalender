@@ -440,6 +440,21 @@ Namen oder Adressen desselben Kanalobjekts zählen als derselbe Aktor;
 verschiedene Kanäle desselben Geräts bleiben getrennt. In `HS` wird die
 Temperaturquelle an Index 6 nicht als Schaltaktor berücksichtigt.
 
+Die private Fassung baut auf der vollständigen Upstream-Fassung von Skript 3
+aus `7ac8248` auf. Deren `RaumAktorenListe` wird einmal je konfiguriertem Raum
+zu Beginn des Laufs aufgebaut. Die normale Verarbeitung verwendet diese
+Aufbereitung; Nacht und Auffang durchlaufen die vorbereiteten Räume. Die
+Original-Reihenfolge der Schaltlisteneinträge und Sonderbefehle bleibt erhalten.
+
+Der private Schutz gemeinsam genutzter Aktoren wird ausschließlich vor den
+drei AUS-Pfaden ergänzt. Fremde Raumzustände, Aktorzuordnungen und Kanal-IDs
+werden dabei aktuell gelesen; die Zeitprüfung erfolgt anhand der Schaltliste.
+Dauer-Ein benötigt keinen laufenden Termin, Dauer-Aus erzeugt keinen normalen
+Bedarf. Auch fremde Räume, die nur noch in der Schaltliste stehen, werden für
+den Schutz berücksichtigt. Die eigene vorbereitete Aktorzuordnung hat den
+Stand vom Laufbeginn. Es gibt keine zusätzliche Arbeitsliste mit Zeitflags,
+keine neue Systemvariable und keine Änderung am Format von `HK2-Schaltliste`.
+
 Ein anderer Raum hält den Aktor bei einer gültigen, aktuell laufenden normalen
 Schaltphase oder bei Dauer-Ein. Ein zukünftiger oder abgelaufener Termin sowie
 Dauer-Aus allein erzeugen keinen Bedarf. Die bestehende Mindestdauer für das

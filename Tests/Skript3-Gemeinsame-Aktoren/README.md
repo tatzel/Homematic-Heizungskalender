@@ -7,9 +7,10 @@ python3 Tests/Skript3-Gemeinsame-Aktoren/test_gemeinsame_aktoren.py
 python3 Tests/Skript3-Schalterfolg/test_schalterfolg.py
 ```
 
-Die Tests übersetzen produktive Normal-, Nacht- und Auffangblöcke mit einer
-lokal erweiterten Variante des vorhandenen HSC-Mocks. Eine vorberechnete
-Bedarfstabelle und deren Einrichtung werden nicht mehr benötigt.
+Die Tests übersetzen die produktive Vorbereitung sowie Normal-, Nacht- und
+Auffangblöcke mit einer lokal erweiterten Variante des vorhandenen HSC-Mocks.
+Die vorbereitete Raum-Aktoren-Liste ist lokal; zusätzliche Systemvariablen sind
+nicht nötig.
 Sie prüfen beide Terminreihenfolgen, das letzte Terminende, kanalweise
 Ausschaltung, echte Kanal-IDs für Aliase und getrennte Gerätekanäle,
 HS-Sensorausschluss, leere Aktorfelder, Zeitgrenzen, ungültige Intervalle,
@@ -40,17 +41,28 @@ Reihenfolgen und den Folgelauf außerhalb der AUS-Fenster, einschließlich
 des tatsächlichen Relaiszustands. Neu startende Räume mit Status 0 schützen
 weiterhin unabhängig von der Eintragsreihenfolge.
 
-Vor jedem einzelnen AUS wird direkt nach einem anderen benötigenden Raum
-mit derselben Kanal-ID gesucht. Die Kandidatenschleife enthält konfigurierte
-Raumnamen für Dauer-Ein ohne Termin und vollständige Schaltlisteneinträge
-für normale aktive Phasen, auch bei inzwischen fehlender Raumzuordnung.
-Beim ersten passenden Schaltkanal endet die Suche. Es gibt keinen Snapshot,
-keine zusätzliche Einrichtung und keine neue Konfiguration. Die wiederholte
-direkte Suche ist für die wenigen örtlichen Räume bewusst akzeptiert.
+Vor jedem einzelnen AUS wird nach einem anderen benötigenden Raum mit derselben
+Kanal-ID gesucht. Der Raumstatus wird dabei live gelesen. Es gibt keinen
+Raumstatus-Snapshot, keine zusätzliche Einrichtung und keine neue Konfiguration.
 
-Die Kandidatenliste wird einmal aus den unveränderten Eingangslisten aufgebaut.
-Sie enthält keine gespeicherten Raumzustände oder Bedarfsentscheidungen.
-Der Mock führt auch diese produktive Initialisierung aus.
+## Upstream-Aufbereitung und private Aktorsteuerung
+
+Grundlage ist die vollständige Skript-3-Fassung aus `7ac8248`, dem letzten
+Upstream-Stand vor der Dateilöschung. Die Aufbereitung von `RaumAktorenListe`
+und die drei Schaltpfade bleiben erhalten. Nur der private Schutz gemeinsam
+genutzter Aktoren wird ergänzt; eine zusätzliche Arbeitsliste mit Zeitflags
+oder gespeicherten Kanal-IDs wird nicht eingeführt.
+
+Die eigenen Aktoren werden einmal je konfiguriertem Raum aufbereitet und in
+Normal-, Nacht- und Auffangpfad wiederverwendet. Die normale Verarbeitung folgt
+der Upstream-Raumauswahl und verarbeitet die Schaltliste in Original-Reihenfolge.
+Nacht und Auffang durchlaufen die vorbereiteten konfigurierten Räume.
+
+Die private Schutzprüfung liest vor jedem AUS die aktuellen fremden Raumwerte
+und vergleicht die Kanalobjekt-IDs. Sie berücksichtigt konfigurierte Räume mit
+Dauer-Ein sowie die Heizphasen aus der Schaltliste, auch für fremde Räume ohne
+aktuelle Zuordnung. Die eigene vorbereitete Aktorliste hat den Stand vom
+Laufbeginn; fremde Aktorzuordnung und fremder Status werden live geprüft.
 
 Dies sind lokale Quellblock-Mocks, keine ReGa-Syntaxprüfung, Funkbestätigung
 oder CCU-Laufzeittests. Sie ersetzen keinen kontrollierten Anlagenversuch.

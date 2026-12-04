@@ -63,12 +63,15 @@ class Time:
     def ToInteger(self):
         return int(self.value)
 
+    def Format(self, fmt):
+        return Text(datetime.fromtimestamp(self.value, timezone.utc).strftime(fmt))
+
     def __str__(self):
         return datetime.fromtimestamp(self.value, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def compile_hsc(block):
-    """Vorhandenen Mock-Ansatz um AUS-Schleifen, Literale und Zeittexte erweitern.
+    """Begrenzte HSC-Teilmenge für Builder und die drei Schaltphasen übersetzen.
 
     continue bleibt in echten Python-Schleifen: ein geschützter Kanal darf
     weder weitere eigene Aktoren noch den abschließenden Raumstatus überspringen.
@@ -111,11 +114,15 @@ def compile_hsc(block):
         # Numerische Zeitpunkte und boolesche Werte sind im Mock Python-Werte.
         token = re.sub(r"\b(\w+)\.ToTime\(\)", r"Time(\1)", token)
         token = token.replace("istZustand.ToInteger()", "int(istZustand)")
+        token = token.replace("SDFlag.ToFloat()", "float(SDFlag)")
         token = re.sub(r"^(real|boolean|string|integer|object|var)\s+", "", token)
         if re.fullmatch(r"\w+", token) and token not in ("else", "continue", "break"):
             token += " = None"
         if token.startswith("foreach("):
             name, values = token[8:-1].split(",", 1)
+            # HSC foreach ohne Split iteriert standardmäßig über Tab-getrennte Einträge.
+            if values.strip() == "RaumAktorenListe":
+                values = 'RaumAktorenListe.Split("\\t")'
             token = f"for {name} in {values}:"
         elif token.startswith("elseif"):
             token = "elif " + token[6:] + ":"
@@ -132,16 +139,32 @@ def compile_hsc(block):
 
 CANDIDATES = compile_hsc(next(line for line in SOURCE.splitlines()
                               if line.startswith("string gsKandidaten =")))
+PREPARATION = compile_hsc('string RVNListe = VarNamen.Replace("+", ";");' + SOURCE.split(
+    'string RVNListe = VarNamen.Replace("+", ";");', 1)[1].split(
+    "!// Hilfswerte für die direkte Prüfung", 1)[0])
+NORMAL = compile_hsc('string RVNListeAn = "";\nstring SLEintrag;\n'
+                    'foreach(SLEintrag,SListe.Split("#")){' + SOURCE.split(
+    'foreach(SLEintrag,SListe.Split("#")){', 1)[1].split(
+    "!// Ende äußere Schleife", 1)[0])
+NORMAL_LOOKUP = compile_hsc('string RaumSchluessel = "\\t" # RVN # "#";'
+    'iPos = RaumAktorenListe.Find(RaumSchluessel);'
+    'AktorenListe = "";'
+    'if (iPos>=0){iPos = iPos+RaumSchluessel.Length();' + SOURCE.split(
+    '  iPos = iPos+RaumSchluessel.Length();', 1)[1].split(
+    '  object objRVN = dom.GetObject(RVN);', 1)[0] + '}')
 SWITCH = compile_hsc("foreach(testOnce, testLoop){\n" + SOURCE.split(
     "  !//Ausschalten (Status ==> 0)", 1)[1].split(
     "\n}\n!// Ende äußere Schleife", 1)[0] + "\n}")
-FALLBACK = compile_hsc("string RVNListe = VarNamen;" + SOURCE.split(
-    "string RVNListe = VarNamen;", 1)[1].split(
+FALLBACK = compile_hsc(SOURCE.split(
+    "!// Schaltlistenprüfung", 1)[1].split("\n", 1)[1].split(
     "!// -----------------------------------------------------------------", 1)[0])
 night = SOURCE.split("    if (aktuellerSchaltZustand!=1){", 1)[1].split(
     '\n  if(log){logObj.State("Ende Nachtabschaltung', 1)[0]
 NIGHT = compile_hsc("foreach(testOnce, testLoop){\nif (aktuellerSchaltZustand!=1){"
                     + night.rsplit("}", 1)[0] + "\n}")
+NIGHT_ROOMS = compile_hsc('string RaumEintrag;foreach(RaumEintrag,RaumAktorenListe){' + SOURCE.split(
+    'foreach(RaumEintrag,RaumAktorenListe){', 1)[1].split(
+    '\n  if(log){logObj.State("Ende Nachtabschaltung', 1)[0])
 
 
 class Number(float):
@@ -174,7 +197,7 @@ def entry(room, start=0, end=2000, sd=0):
 
 
 class Scenario:
-    def __init__(self, rooms=None, entries=None, now=1200):
+    def __init__(self, rooms=None, entries=None, now=1200, configured=None):
         self.writes = []
         rooms = rooms or {"A": (1, "S", ["X"]), "B": (1, "S", ["X"])}
         objects = {}
@@ -189,14 +212,26 @@ class Scenario:
             objects["Alias"] = objects["X"]
         self.dom = mock.Dom(objects)
         entries = entries if entries is not None else [entry("A", end=1200), entry("B")]
-        self.env = dict(dom=self.dom, VarNamen=Text(";".join(rooms)),
+        self.env = dict(dom=self.dom, VarNamen=Text(";".join(rooms) if configured is None else configured),
                         SListe=Text("#".join(entries)), NOW=now,
-                        Text=Text, Time=Time, int=int, testLoop=[0],
+                        Text=Text, Time=Time, int=int, float=float, testLoop=[0],
                         log=False, DEBUG=False, RVNListeAn=Text(""),
                         Flag_Hand_Temp=False, GTStandard=12, vrp=Text(""),
                         system=System(), AGFParamIP=Text("SET_POINT_TEMPERATURE"),
                          logObj=Point([], "Log", Text("")), WriteLine=lambda text: None)
+        self.prepare()
+
+    def prepare(self, now=None, entries=None):
+        """Neuer Skriptlauf: eigene Aktorzuordnungen mit der Originalvorbereitung lesen."""
+        if now is not None:
+            self.env["NOW"] = now
+        if entries is not None:
+            self.env["SListe"] = Text("#".join(entries))
         exec(CANDIDATES, self.env)
+        exec(PREPARATION, self.env)
+
+    def records(self):
+        return [record for record in self.env["RaumAktorenListe"].Split("\t") if record]
 
     def switch(self, name, row=None, night=False):
         rvi = self.dom.objects[name].State()
@@ -207,9 +242,9 @@ class Scenario:
                         SLEintrag=row, SDFlag=row.StrValueByIndex(";", 3).ToFloat(),
                         EIN=row.StrValueByIndex(";", 4).ToTime().ToInteger(),
                         AUS=row.StrValueByIndex(";", 5).ToTime().ToInteger(),
-                        AktorenListe=Text(";".join(rvi.split(";")[7 if mode == "HS" else 6:])),
                         Param=Text("SET_POINT_TEMPERATURE" if mode == "H" else "STATE"),
                         GT=12, RTemp=20, RaumLogName=Text(name))
+        exec(NORMAL_LOOKUP, self.env)
         exec(NIGHT if night else SWITCH, self.env)
 
     def off(self):
@@ -217,6 +252,122 @@ class Scenario:
 
 
 class SharedTests(unittest.TestCase):
+    def test_normal_prepared_actor_hash_and_trailing_empty_fields(self):
+        s = Scenario({"A": (1, "S", ["X#Relais", "", "Y", ""])},
+                     entries=[entry("A", end=1200)])
+        exec(NORMAL, s.env)
+        self.assertEqual(s.off(), ["X#Relais", "Y"])
+        self.assertEqual(s.env["AktorenListe"], "X#Relais;;Y;")
+
+    def test_foreign_mode_live_in_full_normal_loop(self):
+        for before, after, protected in (("S", "H", False), ("H", "S", True)):
+            s = Scenario({"A": (1, "S", ["X"]), "B": (3, before, ["X"])})
+            s.dom.objects["B"].value = Text(f"3;{after};SW;20/12;60;0;X")
+            exec(NORMAL, s.env)
+            self.assertEqual(s.off(), [] if protected else ["X"])
+
+    def test_full_normal_trace_original_order_and_live_special_status(self):
+        rows = [entry("A", end=1200), entry("B", start=1200, sd=-2),
+                entry("C", end=1200), entry("B", start=1200, sd=-1),
+                entry("D", end=1200)]
+        s = Scenario({"A": (1, "S", ["X"]), "B": (0, "S", ["X"]),
+                      "C": (1, "S", ["X", "Y"]),
+                      "D": (1, "S", ["X", "Z"])}, entries=rows)
+        messages = []
+        s.env.update(DEBUG=True, log=True, WriteLine=messages.append)
+        exec(NORMAL, s.env)
+        actors = [(name, value) for name, value in s.writes if name in ("X", "Y", "Z")]
+        self.assertEqual(actors, [("X", 0), ("X", 1), ("Y", 0),
+                                  ("X", 0), ("X", 0), ("Z", 0)])
+        self.assertEqual([message for message in messages if message.startswith("SLEintrag=")],
+                         ["SLEintrag=" + row for row in rows])
+        self.assertTrue(s.dom.objects["B"].State().startswith("2;"))
+        self.assertTrue(any("Raum B benötigt Schaltaktor" in message for message in messages))
+        # Sonder-AUS ignoriert fremden normalen Bedarf ausdrücklich.
+        s = Scenario({"A": (0, "S", ["X"]), "B": (3, "S", ["X"])},
+                     entries=[entry("A"), entry("B", start=1200, sd=-1)])
+        exec(NORMAL, s.env)
+        self.assertEqual([(name, value) for name, value in s.writes if name == "X"],
+                         [("X", 1), ("X", 0)])
+
+    def test_full_normal_missing_objects_partial_actors(self):
+        for missing_dp in (False, True):
+            s = Scenario({"A": (1, "S", ["X", "Y"])},
+                         entries=[entry("A", end=1200), entry("Fehlt", end=1200)],
+                         configured="A;Fehlt")
+            if missing_dp:
+                s.dom.objects["X"].points = {}
+            else:
+                del s.dom.objects["X"]
+            s.prepare()
+            self.assertEqual([record.StrValueByIndex("#", 0) for record in s.records()], ["A"])
+            messages = []
+            s.env.update(DEBUG=True, WriteLine=messages.append)
+            exec(NORMAL, s.env)
+            self.assertEqual(s.off(), ["Y"])
+            self.assertTrue(any("Raumvariable Fehlt wurde nicht gefunden" in m for m in messages))
+
+    def test_preparation_modes_empty_fields_and_exact_room_keys(self):
+        s = Scenario({"Raum1": (1, "S", ["X", "", "Y"]),
+                      "Raum11": (1, "HS", ["Sensor", "Z"]),
+                      "H": (1, "H", ["Thermostat"]),
+                      "V": (1, "V", ["Variable"]),
+                      "Leer": (1, "S", []),
+                      "HSLeer": (1, "HS", ["Sensor"])}, entries=[])
+        expected = {"Raum1": "X;;Y", "Raum11": "Z", "H": "Thermostat",
+                    "V": "Variable", "Leer": "", "HSLeer": "", "Fehlt": ""}
+        actual = {record.StrValueByIndex("#", 0): record.StrValueByIndex("#", 1)
+                  for record in s.records()}
+        del expected["Fehlt"]
+        self.assertEqual(actual, expected)
+        # Leere Pflichtfelder und ein leerer HS-Sensor sind echte Feldtrenner.
+        s.dom.objects["Raum1"].value = Text("1;S;;;;;X;;Y")
+        s.dom.objects["Raum11"].value = Text("1;HS;;;;;;Z")
+        exec(PREPARATION, s.env)
+        self.assertEqual([record.StrValueByIndex("#", 1)
+                          for record in s.records()][:2], ["X;;Y", "Z"])
+
+    def test_preparation_dedup_and_missing_objects(self):
+        s = Scenario(entries=[entry("A"), entry("A"), entry("B"), entry("Fehlt")],
+                     configured="A+B;A;;Fehlt")
+        self.assertEqual([record.StrValueByIndex("#", 0)
+                          for record in s.records()], ["A", "B"])
+        self.assertEqual(s.env["VarNamen"], "A+B;A;;Fehlt")
+
+    def test_switch_list_only_room_skipped_but_foreign_shared_protection(self):
+        for foreign_status in (1, 3):
+            s = Scenario({"A": (1, "S", ["X", "Y"]),
+                          "B": (foreign_status, "S", ["X"])}, configured="B")
+            exec(NORMAL, s.env)
+            self.assertEqual(s.off(), [])
+            self.assertTrue(s.dom.objects["A"].State().startswith("1;"))
+        # Auch ein fremder, nur in der Schaltliste vorhandener Raum schützt.
+        s = Scenario(configured="A")
+        exec(NORMAL, s.env)
+        self.assertEqual(s.off(), [])
+
+    def test_night_and_fallback_only_visit_configured_rooms(self):
+        for path in (NIGHT_ROOMS, FALLBACK):
+            s = Scenario({"A": (0 if path is NIGHT_ROOMS else 1, "S", ["Y"]),
+                          "B": (0 if path is NIGHT_ROOMS else 1, "S", ["X"])},
+                         entries=[entry("B", end=500)], configured="A+A;A")
+            exec(path, s.env)
+            self.assertNotIn("X", s.off())
+            self.assertIn("Y", s.off())
+            if path is NIGHT_ROOMS:
+                self.assertEqual(s.off().count("Y"), 1)
+
+    def test_own_assignment_prepared_foreign_assignment_live(self):
+        s = Scenario()
+        s.dom.objects["A"].value = Text("1;S;SW;20/12;60;0;Z")
+        s.dom.objects["B"].value = Text("2;S;SW;20/12;60;0;X")
+        s.switch("A")
+        self.assertEqual(s.off(), ["X"])
+        s = Scenario({"A": (1, "S", ["X"]), "B": (1, "S", ["Y"])})
+        s.dom.objects["B"].value = Text("3;S;SW;20/12;60;0;X")
+        s.switch("A")
+        self.assertEqual(s.off(), [])
+
     def test_early_shared_end_multiple_runs_really_turns_relay_off(self):
         for second_end in (1200, 1250):
             for now in (1100, 1150):
@@ -226,7 +377,7 @@ class SharedTests(unittest.TestCase):
                         ordered = rows[::-1] if reverse else rows
                         s = Scenario(entries=ordered, now=now)
                         for run_now in (now, now+300):
-                            s.env["NOW"] = run_now
+                            s.prepare(now=run_now)
                             s.env["RVNListeAn"] = Text("")
                             for row in ordered:
                                 s.switch(row.StrValueByIndex(";", 0), row)
@@ -242,12 +393,14 @@ class SharedTests(unittest.TestCase):
                 ordered = rows[::-1] if reverse else rows
                 s = Scenario(entries=ordered, now=1150)
                 for run_now in (1150, 1450):
-                    s.env.update(NOW=run_now, RVNListeAn=Text(""))
+                    s.prepare(now=run_now)
+                    s.env.update(RVNListeAn=Text(""))
                     for row in ordered:
                         s.switch(row.StrValueByIndex(";", 0), row)
                     exec(FALLBACK, s.env)
                     self.assertEqual(s.dom.objects["X"].points["STATE"].State(), 1)
-                s.env.update(NOW=2000, RVNListeAn=Text(""))
+                s.prepare(now=2000)
+                s.env.update(RVNListeAn=Text(""))
                 for row in ordered:
                     s.switch(row.StrValueByIndex(";", 0), row)
                 exec(FALLBACK, s.env)
@@ -277,7 +430,7 @@ class SharedTests(unittest.TestCase):
                 s.switch(row.StrValueByIndex(";", 0), row)
             self.assertEqual(s.off(), [])
             self.assertTrue(s.dom.objects["A"].State().startswith("0;"))
-            s.env["NOW"] = 2000
+            s.prepare(now=2000)
             s.switch("B", rows[1])
             self.assertEqual(s.off(), ["X"])
 

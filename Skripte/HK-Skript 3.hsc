@@ -14,7 +14,9 @@
 !//
 !// Skript sollte alle 5min laufen
 !//
+!// TT:  2026-12-04 Letzten erhaltenen Stand mit dem Schutz gemeinsam genutzter Schaltkanäle zusammengeführt.
 !// MRi: 2026-12-04 Aktorenlisten einmal je Raum aufbauen und für alle drei Schaltpfade verwenden.
+!// TT:  2026-12-02 Gemeinsam genutzte S/HS-Schaltkanäle erst ohne Bedarf anderer Räume ausschalten.
 !// TT:  2026-11-23 Zusätzliche Normal-EIN-Vorprüfung zurückgenommen; Einzelaktor-Ansteuerung und bisheriges Statusverhalten wiederhergestellt.
 !// TT:  2026-11-22 Upstream-Stand und lokale Normal-EIN-Prüfung zusammengeführt.
 !// TT:  2026-11-21 Normal-EIN in H/HS: Steuerobjekte und Datenpunkte vor Befehlen lokal pruefen; bei Fehlern kein Status EIN.
@@ -168,6 +170,23 @@ foreach(RVN,RVNListe.Split(";")){
 }
 !// Ein abschließender Tab begrenzt auch die letzte (ggf. leere) Aktorenliste.
 RaumAktorenListe = RaumAktorenListe # "\t";
+
+!// Hilfswerte für die direkte Prüfung gemeinsamer Schaltkanäle vor jedem AUS.
+!// Kein Status- oder Bedarfssnapshot: fremde Räume und Termine werden aktuell gelesen.
+!// Kandidaten sind Zuordnungen (Dauer-Ein ohne Termin) und Schaltlisteneinträge.
+!// Normale Phasen im vorgezogenen AUS-Fenster schützen nicht mehr gegenseitig.
+!// Kanal-ID statt Aliasname vergleichen; sechs Pflichtfelder und HS-Sensor überspringen.
+string gsKandidaten = VarNamen.Replace("+","#").Replace(";","#") # "#" # SListe;
+string gsEintrag;
+string gsRaumName;
+string gsRVI;
+integer gsEIN;
+integer gsAUS;
+integer gsIndex;
+string gsKanal;
+object gsObjRaum;
+object gsObjKanal;
+boolean gsGeschuetzt;
 
 !// Beginn aussere Schleife------------------------------------------
 !// Element von der Schaltliste nehmen und die dazu gehörige Raumvariablen suchen.
@@ -414,6 +433,46 @@ foreach(SLEintrag,SListe.Split("#")){
         foreach(AktAktor,AktorenListe.Split(";")){
           objAktor = dom.GetObject(AktAktor);
           if (AktAktor && objAktor){
+            !// Prüfen, ob ein anderer Raum durch Dauer-Ein oder einen aktiven Termin denselben Schaltaktor benötigt.
+            gsGeschuetzt = false;
+            if ((HSFlag=="S") || (HSFlag=="HS")){
+              !// Raumzuordnungen erfassen Dauer-Ein ohne Termin; Listeneinträge liefern die Heizintervalle.
+              foreach(gsEintrag,gsKandidaten.Split("#")){
+                gsObjRaum = dom.GetObject(gsEintrag.StrValueByIndex(";",0));
+                !// Nur andere S/HS-Räume prüfen. Eigene Überlappungen wurden bereits oben behandelt.
+                if ((!gsObjRaum) || (gsEintrag.StrValueByIndex(";",0)==RVN)) { continue; }
+                gsRVI = gsObjRaum.State();
+                if ((gsRVI.StrValueByIndex(";",1)!="S") && (gsRVI.StrValueByIndex(";",1)!="HS")) { continue; }
+                !// Dauer-Ein benötigt kein Intervall; sonst Dauer-Aus und Sonderbefehle ausschließen.
+                if (gsRVI.StrValueByIndex(";",0).ToInteger()!=3){
+                  if ((gsRVI.StrValueByIndex(";",0).ToInteger()==2) || (!gsEintrag.Contains(";")) || (gsEintrag.StrValueByIndex(";",3).ToFloat()<0)) { continue; }
+                  gsEIN = gsEintrag.StrValueByIndex(";",4).ToTime().ToInteger();
+                  gsAUS = gsEintrag.StrValueByIndex(";",5).ToTime().ToInteger();
+                  !// Nur bereits begonnene Phasen über fünf Minuten schützen, auch bei Raumstatus Aus.
+                  !// Im vorgezogenen AUS-Fenster des fremden Termins nicht mehr schützen: sonst können beide Räume
+                  !// auf Aus wechseln, ohne dass einer das gemeinsame Relais tatsächlich ausschaltet.
+                  if (!(((gsEIN+300)<gsAUS) && (gsEIN<=NOW) && (NOW<=(gsAUS-160)))) { continue; }
+                }
+                gsIndex = 0;
+                !// Nur Schaltkanäle vergleichen, nicht Pflichtfelder oder HS-Temperaturquelle.
+                foreach(gsKanal,gsRVI.Split(";")){
+                  gsIndex = gsIndex+1;
+                  if ((gsIndex<=6) || ((gsRVI.StrValueByIndex(";",1)=="HS") && (gsIndex==7)) || (gsKanal=="")) { continue; }
+                  gsObjKanal = dom.GetObject(gsKanal);
+                  if (gsObjKanal) { gsGeschuetzt = (gsObjKanal.ID()==objAktor.ID()); }
+                  !// Gleiche Kanal-ID genügt, auch bei verschiedenen Namen; dann die Suche beenden.
+                  if (gsGeschuetzt) { break; }
+                }
+                if (gsGeschuetzt) { break; }
+              }
+            }
+            !// Nur diesen Aktor überspringen; Raumstatus und andere Aktoren bleiben unabhängig.
+            if (gsGeschuetzt){
+              gsRaumName = gsEintrag.StrValueByIndex(";",0).Replace(vrp # "HKG-Raum-","");
+              if(log){logObj.State(RaumLogName # " " # AktAktor # " AUS unterdrückt: Raum " # gsRaumName # " benötigt Schaltaktor");}
+              if(DEBUG){WriteLine(RaumLogName # " " # AktAktor # " AUS unterdrückt: Raum " # gsRaumName # " benötigt Schaltaktor");}
+              continue;
+            }
             if (HSFlag=="V"){
               !// VARIABLE. Hier ist der Datenpunkt identisch mit dem Aktor/Variablen-Objekt
               objDP = objAktor;
@@ -598,6 +657,40 @@ if((Flag_Hand_Grundtemp!=false) && (NOW.ToTime().Format("%H%M")>="0057") && (NOW
       foreach(AktAktor,AktorenListe.Split(";")){
         objAktor = dom.GetObject(AktAktor);
         if (objAktor){
+          !// Direktes Nacht-AUS nur ohne fremden Bedarf; eigene Dauer-EIN-Schaltung unverändert.
+          !// Gleiche kanalweise Prüfung wie beim normalen AUS, damit ein ausgeschalteter Raum
+          !// nachts kein Relais zurücksetzt, das ein anderer Raum weiterhin benötigt.
+          gsGeschuetzt = false;
+          if ((sollZustand==0) && ((HSFlag=="S") || (HSFlag=="HS"))){
+            foreach(gsEintrag,gsKandidaten.Split("#")){
+              gsObjRaum = dom.GetObject(gsEintrag.StrValueByIndex(";",0));
+              if ((!gsObjRaum) || (gsEintrag.StrValueByIndex(";",0)==RVN)) { continue; }
+              gsRVI = gsObjRaum.State();
+              if ((gsRVI.StrValueByIndex(";",1)!="S") && (gsRVI.StrValueByIndex(";",1)!="HS")) { continue; }
+              if (gsRVI.StrValueByIndex(";",0).ToInteger()!=3){
+                if ((gsRVI.StrValueByIndex(";",0).ToInteger()==2) || (!gsEintrag.Contains(";")) || (gsEintrag.StrValueByIndex(";",3).ToFloat()<0)) { continue; }
+                gsEIN = gsEintrag.StrValueByIndex(";",4).ToTime().ToInteger();
+                gsAUS = gsEintrag.StrValueByIndex(";",5).ToTime().ToInteger();
+                if (!(((gsEIN+300)<gsAUS) && (gsEIN<=NOW) && (NOW<=(gsAUS-160)))) { continue; }
+              }
+              gsIndex = 0;
+              foreach(gsKanal,gsRVI.Split(";")){
+                gsIndex = gsIndex+1;
+                if ((gsIndex<=6) || ((gsRVI.StrValueByIndex(";",1)=="HS") && (gsIndex==7)) || (gsKanal=="")) { continue; }
+                gsObjKanal = dom.GetObject(gsKanal);
+                if (gsObjKanal) { gsGeschuetzt = (gsObjKanal.ID()==objAktor.ID()); }
+                if (gsGeschuetzt) { break; }
+              }
+              if (gsGeschuetzt) { break; }
+            }
+          }
+          !// Der Schutz gilt kanalweise, nicht für alle eigenen Aktoren gemeinsam.
+          if (gsGeschuetzt){
+            gsRaumName = gsEintrag.StrValueByIndex(";",0).Replace(vrp # "HKG-Raum-","");
+            if(log){logObj.State(RaumLogName # " " # AktAktor # " Nacht-AUS unterdrückt: Raum " # gsRaumName # " benötigt Schaltaktor");}
+            if(DEBUG){WriteLine(RaumLogName # " " # AktAktor # " Nacht-AUS unterdrückt: Raum " # gsRaumName # " benötigt Schaltaktor");}
+            continue;
+          }
           if (HSFlag=="V"){
             !// VARIABLE. Hier ist der Datenpunkt identisch mit dem Aktor/Variablen-Objekt
             objDP = objAktor;
@@ -719,6 +812,39 @@ foreach(RaumEintrag,RaumAktorenListe){
     foreach(AktAktor,AktorenListe.Split(";")){
       objAktor = dom.GetObject(AktAktor);
       if (objAktor){
+        !// Direktes Auffang-AUS: gelöschte Termine dürfen fremden Bedarf nicht beenden.
+        !// Auch nach Terminlöschung oder verpasstem AUS bleibt ein fremd benötigter Kanal an.
+        gsGeschuetzt = false;
+        if ((HSFlag=="S") || (HSFlag=="HS")){
+          foreach(gsEintrag,gsKandidaten.Split("#")){
+            gsObjRaum = dom.GetObject(gsEintrag.StrValueByIndex(";",0));
+            if ((!gsObjRaum) || (gsEintrag.StrValueByIndex(";",0)==RVN)) { continue; }
+            gsRVI = gsObjRaum.State();
+            if ((gsRVI.StrValueByIndex(";",1)!="S") && (gsRVI.StrValueByIndex(";",1)!="HS")) { continue; }
+            if (gsRVI.StrValueByIndex(";",0).ToInteger()!=3){
+              if ((gsRVI.StrValueByIndex(";",0).ToInteger()==2) || (!gsEintrag.Contains(";")) || (gsEintrag.StrValueByIndex(";",3).ToFloat()<0)) { continue; }
+              gsEIN = gsEintrag.StrValueByIndex(";",4).ToTime().ToInteger();
+              gsAUS = gsEintrag.StrValueByIndex(";",5).ToTime().ToInteger();
+              if (!(((gsEIN+300)<gsAUS) && (gsEIN<=NOW) && (NOW<=(gsAUS-160)))) { continue; }
+            }
+            gsIndex = 0;
+            foreach(gsKanal,gsRVI.Split(";")){
+              gsIndex = gsIndex+1;
+              if ((gsIndex<=6) || ((gsRVI.StrValueByIndex(";",1)=="HS") && (gsIndex==7)) || (gsKanal=="")) { continue; }
+              gsObjKanal = dom.GetObject(gsKanal);
+              if (gsObjKanal) { gsGeschuetzt = (gsObjKanal.ID()==objAktor.ID()); }
+              if (gsGeschuetzt) { break; }
+            }
+            if (gsGeschuetzt) { break; }
+          }
+        }
+        !// Raumstatus wurde bereits zurückgesetzt; nur den fremd benötigten Kanal erhalten.
+        if (gsGeschuetzt){
+          gsRaumName = gsEintrag.StrValueByIndex(";",0).Replace(vrp # "HKG-Raum-","");
+          if(log){logObj.State(RaumLogName # " " # AktAktor # " Auffang-AUS unterdrückt: Raum " # gsRaumName # " benötigt Schaltaktor");}
+          if(DEBUG){WriteLine(RaumLogName # " " # AktAktor # " Auffang-AUS unterdrückt: Raum " # gsRaumName # " benötigt Schaltaktor");}
+          continue;
+        }
         if (HSFlag=="V"){
           !// VARIABLE. Hier ist der Datenpunkt identisch mit dem Aktor/Variablen-Objekt
           objDP = objAktor;
