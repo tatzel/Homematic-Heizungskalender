@@ -16,6 +16,7 @@ site/
 docs-egn/
 /plans/
 AGENTS.md
+.opencode/
 __pycache__/
 *.pyc
 *.pyo
