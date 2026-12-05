@@ -33,6 +33,7 @@ Diese Datei **ergänzt** die Changelog-Blöcke in den Datei-Headern (`!// MRi:` 
 
 ### Behoben
 
+- Addon-Alarmanzeige: Deutsche Umlaute und ß in externen Namen und Meldungstexten als HTML-Entities ausgeben, ohne gespeicherte Alarmtexte oder die übrige Zeichenkodierung zu verändern.
 - Skript 3: Gemeinsam verwendete Schaltaktoren in S-/HS-Räumen beim normalen Terminende, bei der Nachtschaltung und in der Auffanglogik erst ausschalten, wenn kein anderer Raum mehr einen aktiven Schaltbedarf oder Dauer-Ein hat. Der endende Raum erhält weiterhin Status Aus; weitere eigene Aktoren werden unabhängig behandelt. Kanalobjekt-IDs berücksichtigen unterschiedliche Namen desselben Kanals. Thermostat- und Variablensteuerung sowie direkte Kalender-Sonderbefehle bleiben unverändert. Zugehörige lokale Quellblock-Mocktests und Dokumentation ergänzt.
 - Lokale Prüfung der Wetter-Abrufzeitzeile an die bereits vorhandene HTML-Struktur der gemeinsamen Hinweisblöcke angepasst. Die Erwartungen an Zeitwerte, Warnungen und fehlende Werte bleiben unverändert.
 
