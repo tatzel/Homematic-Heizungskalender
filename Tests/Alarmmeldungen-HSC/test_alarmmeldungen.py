@@ -47,14 +47,22 @@ def compile_hsc(block):
     return mock.compile_hsc(block)
 
 
-def alarm_marker(area):
+def alarm_marker(area, end=False):
     # Auch ein kurzer Marker ohne Doppelpunkt ist gültig; Erläuterungen sind optional.
-    return r"!// Alarm-" + re.escape(area) + r"(?:[ \t]*:[^\n]*|[ \t]*)\n"
+    namespace = r"(?:-ChurchTools)?" if area == "ChurchTools" else "-" + re.escape(area)
+    prefix = "Ende Alarm" if end else "Alarm"
+    suffix = r"(?=\n|$)" if end else r"\n"
+    return r"^[ \t]*!// " + prefix + namespace + r"(?:[ \t]*:[^\n]*|[ \t]*)" + suffix
+
+
+def alarm_block_pattern(area):
+    # Einen fehlenden Endmarker nicht über einen anderen Alarmblock hinweg suchen.
+    boundary = r"^[ \t]*!// (?:Alarm|Ende Alarm)(?:[-:\s]|$)"
+    return alarm_marker(area) + r"((?:(?!" + boundary + r").)*?)" + alarm_marker(area, end=True)
 
 
 def marked(source, area):
-    return re.findall(alarm_marker(area) + r"(.*?)!// Ende Alarm-" + re.escape(area),
-                      source, re.S)
+    return re.findall(alarm_block_pattern(area), source, re.S | re.M)
 
 
 def conditional(source, prefix, start=0):
@@ -512,10 +520,34 @@ class AlarmTests(unittest.TestCase):
                     (WEATHER, "Wetter", "8499eb51cf7e630a1fae66c05622d02944039f86653e3273584598d976cbb798"),
                     (CT, "ChurchTools", "3c4a7d7a3f49e8ebeb1a62631e18994a10693859dc0f033634da2cca724a9bba"))
         for source, area, digest in expected:
-            stripped = re.sub(alarm_marker(area) + r".*?!// Ende Alarm-" + re.escape(area), "", source, flags=re.S)
+            stripped = re.sub(alarm_block_pattern(area), "", source, flags=re.S | re.M)
             code = "\n".join(line.split("!//", 1)[0] for line in stripped.splitlines())
             code = re.sub(r"\s+", " ", code).strip()
             self.assertEqual(hashlib.sha256(code.encode()).hexdigest(), digest)
+
+    def test_churchtools_old_and_new_alarm_markers_preserve_outside_code(self):
+        for namespace in ("-ChurchTools", ""):
+            for description in ("", ": Diagnose"):
+                with self.subTest(namespace=namespace, description=description):
+                    source = ("vorher();\n  !// Alarm" + namespace + description +
+                              "\ninnen();\n  !// Ende Alarm" + namespace + description +
+                              "\nnachher();\n")
+                    self.assertEqual(marked(source, "ChurchTools"), ["innen();\n"])
+                    self.assertEqual(re.sub(alarm_block_pattern("ChurchTools"), "", source,
+                                            flags=re.S | re.M), "vorher();\n\nnachher();\n")
+
+    def test_alarm_markers_do_not_match_other_namespaces_or_cross_blocks(self):
+        for area in ("Protokoll", "Wetter"):
+            generic = "!// Alarm\ninnen();\n!// Ende Alarm\n"
+            self.assertEqual(marked(generic, area), [])
+        for namespace in ("-Wetter", "-Protokoll", "-ChurchToolsExtra", "Extra"):
+            source = "!// Alarm" + namespace + "\ninnen();\n!// Ende Alarm" + namespace + "\n"
+            self.assertEqual(marked(source, "ChurchTools"), [])
+        broken = ("!// Alarm\nohneEnde();\n!// Alarm-Wetter\nfremd();\n"
+                  "!// Ende Alarm-Wetter\naussen();\n!// Ende Alarm\n")
+        self.assertEqual(marked(broken, "ChurchTools"), [])
+        self.assertEqual(re.sub(alarm_block_pattern("ChurchTools"), "", broken,
+                                flags=re.S | re.M), broken)
 
 
 if __name__ == "__main__":
