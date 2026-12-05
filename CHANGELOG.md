@@ -25,6 +25,7 @@ Diese Datei **ergänzt** die Changelog-Blöcke in den Datei-Headern (`!// MRi:` 
 - Skript 3 berücksichtigt Kalenderbedarf oder gültige HK4-Frostschutzanforderungen und bleibt alleiniger Schreiber von Aktoren und Raumstatus. Normales Ausschalten, Nachtschaltung und Auffangprüfung berücksichtigen diesen Bedarf; die vorbereitete Raum-Aktoren-Liste bleibt erhalten. Skript 2 berechnet wieder ausschließlich Kalender-Heizphasen.
 - Skript 3 (private Gemeindefassung): Die auf dem vollständigen Upstream-Stand vor der Dateilöschung aufbauende Prüfung gemeinsam genutzter Schaltaktoren erhalten und um gültige HK4-Frostschutzanforderungen anderer HS-Räume erweitern. Frostschutzbedarf schützt den gemeinsamen Kanal auch vor dem späteren Raumstatuswechsel von Aus oder Dauer-Aus auf Ein. Kanal-ID-Vergleich und normale Kalenderzeitfenster bleiben erhalten; für diese private Prüfung werden keine weiteren Systemvariablen oder künstlichen Zeitphasen ergänzt.
 - Addon: Frostschutzanforderungen statt fester Schutzstunden in der Raumübersicht anzeigen. HK4-Variablen und Alarm in die Abfragen aufnehmen, eigene Dokumentationslinks und einen Skript-4-Logfilter ergänzen.
+- Addon-Raumübersicht: Frostschutzbedarf mit dem vorhandenen Warnsymbol vor dem Termin markieren, Symbol und Termintext dunkel-orange darstellen. Die zusätzliche sichtbare Textzeile entfällt; ohne Kalendertermin bleibt das Warnsymbol sichtbar.
 
 ### Entfernt
 
