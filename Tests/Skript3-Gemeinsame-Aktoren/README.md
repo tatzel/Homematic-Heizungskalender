@@ -27,7 +27,7 @@ EIN-Bedarfsliste geführt und durch die Auffangprüfung beendet. Ein eigener
 Test belegt dieses Verhalten auch für Status 1.
 
 Fremde Raumzustände werden beim Ausschalten live gelesen. Dauer-Ein schützt,
-Dauer-Aus schützt nicht. Die eigene endende Phase schützt nicht durch das
+Dauer-Aus ohne gültige HK4-Anforderung schützt nicht. Die eigene endende Phase schützt nicht durch das
 bestehende AUS-Toleranzfenster vor sich selbst. Nur fremd benötigte Kanäle
 bleiben an, der auslaufende Raum wird unabhängig davon Aus.
 
@@ -63,6 +63,14 @@ und vergleicht die Kanalobjekt-IDs. Sie berücksichtigt konfigurierte Räume mit
 Dauer-Ein sowie die Heizphasen aus der Schaltliste, auch für fremde Räume ohne
 aktuelle Zuordnung. Die eigene vorbereitete Aktorliste hat den Stand vom
 Laufbeginn; fremde Aktorzuordnung und fremder Status werden live geprüft.
+
+Zusätzlich wird die optionale HK4-Liste mit dem echten Leseblock und der
+produktiven Validierung anhand der vorbereiteten Raum-Aktoren-Liste geprüft.
+Ein gültiger fremder HS-Frostbedarf schützt in allen drei AUS-Pfaden auch bei
+Status 0 oder 2 ohne Kalenderintervall, bevor der Frostloop den Status verändert.
+Ungültige oder nicht konfigurierte Anforderungen schützen nicht. Eigene andere
+Kanäle und der eigene Raumstatus bleiben unabhängig; Aliasnamen werden weiterhin
+über Kanal-IDs verglichen. Die Tests prüfen auch das Entfernen des letzten Bedarfs.
 
 Dies sind lokale Quellblock-Mocks, keine ReGa-Syntaxprüfung, Funkbestätigung
 oder CCU-Laufzeittests. Sie ersetzen keinen kontrollierten Anlagenversuch.

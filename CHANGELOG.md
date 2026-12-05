@@ -13,13 +13,25 @@ Diese Datei **ergänzt** die Changelog-Blöcke in den Datei-Headern (`!// MRi:` 
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- Eigenes `HK-Skript 4_Frostschutz.hsc` für temperaturgeführte HS-Frostschutzanforderungen. Bei einem Messwert unter 5 °C und ungleich 0 werden die betroffenen Räume in `HK4-Frostschutz` eingetragen; bei erreichter Schwelle oder fehlendem gültigem Messwert entfällt die Anforderung. Skript 4 schaltet keine Aktoren und verändert keinen Raumstatus.
+- Eigenes Skript-4-Init für `HK4-Frostschutz`, den nativen Alarm `HK4-Alarm-Frostschutz` sowie `HK4-Log` und `HK4-Logging`. Neue Anforderungen werden mit Raumnamen und Messwerten zusammengefasst alarmiert; das eigene Logging bleibt separat schaltbar. Vorhandene Objekte und aktive Alarme bleiben erhalten.
+
 ### Geändert
 
-- Skript 3 (private Gemeindefassung): Vollständigen Upstream-Stand aus `7ac8248` vor der Dateilöschung als Grundlage übernehmen und die private Steuerung gemeinsam genutzter Aktoren ergänzen. Die Upstream-Aktorlistenaufbereitung und Schaltpfade bleiben erhalten; fremder Raumstatus und fremde Aktorzuordnung werden vor jedem AUS aktuell geprüft. Keine zusätzliche Arbeitsliste mit Zeitflags, keine neuen Systemvariablen und keine Änderung des Schaltlistenformats.
+- Skript 3 berücksichtigt Kalenderbedarf oder gültige HK4-Frostschutzanforderungen und bleibt alleiniger Schreiber von Aktoren und Raumstatus. Normales Ausschalten, Nachtschaltung und Auffangprüfung berücksichtigen diesen Bedarf; die vorbereitete Raum-Aktoren-Liste bleibt erhalten. Skript 2 berechnet wieder ausschließlich Kalender-Heizphasen.
+- Skript 3 (private Gemeindefassung): Die auf dem vollständigen Upstream-Stand vor der Dateilöschung aufbauende Prüfung gemeinsam genutzter Schaltaktoren erhalten und um gültige HK4-Frostschutzanforderungen anderer HS-Räume erweitern. Frostschutzbedarf schützt den gemeinsamen Kanal auch vor dem späteren Raumstatuswechsel von Aus oder Dauer-Aus auf Ein. Kanal-ID-Vergleich und normale Kalenderzeitfenster bleiben erhalten; für diese private Prüfung werden keine weiteren Systemvariablen oder künstlichen Zeitphasen ergänzt.
+- Addon: Frostschutzanforderungen statt fester Schutzstunden in der Raumübersicht anzeigen. HK4-Variablen und Alarm in die Abfragen aufnehmen, eigene Dokumentationslinks und einen Skript-4-Logfilter ergänzen.
+
+### Entfernt
+
+- Feste einstündige `-4`-Frostschutzphasen, die Unterstützung für `HK2-Frostschutz-Aktiv` und `HK2-Alarm-Frostschutz` sowie das bisherige Aktivierungstool. Bereits angelegte CCU-Variablen werden nicht automatisch gelöscht oder umbenannt. Zum Beenden des neuen Frostschutzes das Skript-4-Programm deaktivieren und die Anforderungsliste leeren.
 
 ### Behoben
 
 - Skript 3: Gemeinsam verwendete Schaltaktoren in S-/HS-Räumen beim normalen Terminende, bei der Nachtschaltung und in der Auffanglogik erst ausschalten, wenn kein anderer Raum mehr einen aktiven Schaltbedarf oder Dauer-Ein hat. Der endende Raum erhält weiterhin Status Aus; weitere eigene Aktoren werden unabhängig behandelt. Kanalobjekt-IDs berücksichtigen unterschiedliche Namen desselben Kanals. Thermostat- und Variablensteuerung sowie direkte Kalender-Sonderbefehle bleiben unverändert. Zugehörige lokale Quellblock-Mocktests und Dokumentation ergänzt.
+- Lokale Prüfung der Wetter-Abrufzeitzeile an die bereits vorhandene HTML-Struktur der gemeinsamen Hinweisblöcke angepasst. Die Erwartungen an Zeitwerte, Warnungen und fehlende Werte bleiben unverändert.
 
 ## [2026-12-04]
 

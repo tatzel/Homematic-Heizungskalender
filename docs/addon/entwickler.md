@@ -92,6 +92,23 @@ HTML-Ausgaben dürfen nicht nochmals als Rohtext escaped werden. Die bisherigen
 Seitenhinweise behalten ihre alte Farbgebung und linke Markierung ohne
 vollständige Umrandung; SVG-(i) und kleine Rundungen kommen hinzu.
 
+`index.cgi` liest die optionale Anforderungsliste `HK4-Frostschutz` derselben
+Installation und zeigt bei exakt passenden Raumvariablennamen
+„Frostschutz angefordert“ an. Kalendertermine, Sortierung und Ableitung der
+normalen Heizzeiten bleiben erhalten. Anforderungen sind keine Kalenderbuchungen,
+haben keine festen Endzeiten und belegen keine Aktorausführung. Die bisherige
+Darstellung interner `-4`-Schutzphasen entfällt.
+
+Alarm- und Systemvariablenabfragen berücksichtigen zusätzlich den Namensbereich
+`HK4-*`, weiterhin mit dem gewählten Installationspräfix. `sysvars.cgi`
+verlinkt `HK4-Frostschutz`, `HK4-Alarm-Frostschutz`, `HK4-Log` und `HK4-Logging`
+auf jeweils eigene Dokumentationsanker und zeigt ihre Werte HTML-sicher an.
+Der Alarmtitel „Alarm Frostschutz“ verwendet die bestehende Alarmanzeige.
+Die HK-Logseite bietet einen eigenen Quellenfilter für Skript 4; HK4-Namen
+werden in der Syslog-Ansicht als Heizkalender-Einträge kenntlich gemacht.
+Lokale CGI-/Daten-Mocktests stehen unter `Tests/Addon-Frostschutz/` und
+`Tests/Addon-Alarmmeldungen/`.
+
 Beide Tcl-Dateien, alle sieben CGIs und das Stylesheet gehören zu demselben
 Addon-Stand und müssen gemeinsam übertragen werden. Der Paketbau und die
 Installation übernehmen das gesamte `www`-Verzeichnis, einschließlich der

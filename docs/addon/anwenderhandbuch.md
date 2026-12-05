@@ -121,6 +121,27 @@ Hinzu kommt das SVG-(i)-Symbol. Schlägt die technische Alarmabfrage fehl, ersch
 Hinweis statt einer vermeintlich leeren Alarmliste. Die Fehlerdetails werden
 nicht als Rohdaten ausgegeben.
 
+Für Einträge in `HK4-Frostschutz` zeigt die Raumübersicht
+**Frostschutz angefordert** an. Normale Kalendertermine bleiben daneben
+sichtbar. Die Anforderung besitzt keine feste Endzeit und ist kein Nachweis
+eines bereits eingeschalteten Aktors. Raumstatus und tatsächliche
+Aktorausführung bleiben davon zu unterscheiden.
+
+Der native Alarm `HK4-Alarm-Frostschutz` erscheint in der bestehenden
+Alarmanzeige als **Alarm Frostschutz**. In der Systemvariablenansicht sind
+alle vier HK4-Variablen mit eigenen Info-Links enthalten:
+[HK4-Frostschutz](../heizkalender/entwickler.md#hk4-frostschutz),
+[HK4-Alarm-Frostschutz](../heizkalender/entwickler.md#hk4-alarm-frostschutz),
+[HK4-Log](../heizkalender/entwickler.md#hk4-log) und
+[HK4-Logging](../heizkalender/entwickler.md#hk4-logging).
+Sie werden durch das eigene Skript-4-Init manuell angelegt.
+
+Die Anzeige ist lesend: Sie aktiviert kein Programm, schaltet keine Heizung
+und quittiert keinen Alarm. Eine leere Anforderungsliste bedeutet nicht
+zwingend, dass das CCU-Programm deaktiviert ist. Das Abschaltverfahren ist
+unter [HK4-Frostschutz](../heizkalender/entwickler.md#aktivieren-und-beenden)
+beschrieben. Im HK-Log kann die Quelle **Skript 4** separat gefiltert werden.
+
 ### Manuelle Anzeigeprüfung
 
 Voraussetzung ist die gemeinsam übernommene Addon-Version 0.13.0 einschließlich

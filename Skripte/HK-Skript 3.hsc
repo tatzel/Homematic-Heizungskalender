@@ -1,6 +1,6 @@
 !// Skript 3 für das Schalten der Heizgruppen
 !//================================================================================================
-!// Stand:    04.12.2026
+!// Stand:    05.12.2026
 !// Autoren:  Lukas Helduser    (Youtube: https://www.youtube.com/LukasvandeHaag)
 !//           Martin Richter    (heizkalender@m-ri.de) http://blog.m-ri.de/
 !// Projekt:  Helmut Diedrichs  (helmut@diedrichs.de) https://diedrichs.de
@@ -14,6 +14,7 @@
 !//
 !// Skript sollte alle 5min laufen
 !//
+!// TT:  2026-12-05 HK4-Frostanforderungen mit Kalenderbedarf und privatem Schutz gemeinsam genutzter Schaltkanäle zusammenführen.
 !// TT:  2026-12-04 Letzten erhaltenen Stand mit dem Schutz gemeinsam genutzter Schaltkanäle zusammengeführt.
 !// MRi: 2026-12-04 Aktorenlisten einmal je Raum aufbauen und für alle drei Schaltpfade verwenden.
 !// TT:  2026-12-02 Gemeinsam genutzte S/HS-Schaltkanäle erst ohne Bedarf anderer Räume ausschalten.
@@ -88,6 +89,10 @@ boolean Flag_Hand_Temp=dom.GetObject(vrp # "HK2-Hand-Temp").State();
 boolean Flag_Hand_Grundtemp=dom.GetObject(vrp # "HK2-Hand-Grundtemp").State();
 real GTStandard=dom.GetObject(vrp # "HK2-Grundtemperatur").State().ToFloat();
 real GT=GTStandard;
+object objFrostschutz=dom.GetObject(vrp # "HK4-Frostschutz");
+string FrostschutzListe="";
+if (objFrostschutz) { FrostschutzListe=objFrostschutz.State(); }
+string FrostschutzGueltig=";";
 string AktAktor;
 string AktorenListe;
 object objAktor;
@@ -171,9 +176,24 @@ foreach(RVN,RVNListe.Split(";")){
 !// Ein abschließender Tab begrenzt auch die letzte (ggf. leere) Aktorenliste.
 RaumAktorenListe = RaumAktorenListe # "\t";
 
+!// HK4-Frostschutzanforderungen validieren----------------------------
+!// Nur exakte konfigurierte HS-Raumnamen, keine Präfix- oder Teiltreffer.
+string fsRaum;
+object fsObjRaum;
+foreach(fsRaum,FrostschutzListe.Split(";")) {
+  if ((fsRaum=="") || FrostschutzGueltig.Contains(";" # fsRaum # ";")) { continue; }
+  if (RaumAktorenListe.Find("\t" # fsRaum # "#")<0) { continue; }
+  fsObjRaum=dom.GetObject(fsRaum);
+  if (!fsObjRaum) { continue; }
+  if (fsObjRaum.State().StrValueByIndex(";",1)!="HS") { continue; }
+  FrostschutzGueltig=FrostschutzGueltig # fsRaum # ";";
+}
+!// Ende HK4-Frostschutzanforderungen validieren-----------------------
+
 !// Hilfswerte für die direkte Prüfung gemeinsamer Schaltkanäle vor jedem AUS.
-!// Kein Status- oder Bedarfssnapshot: fremde Räume und Termine werden aktuell gelesen.
-!// Kandidaten sind Zuordnungen (Dauer-Ein ohne Termin) und Schaltlisteneinträge.
+!// Fremde Raumzustände und Aktorzuordnungen vor jedem AUS aktuell lesen.
+!// Kalender- und HK4-Frostschutzbedarf stammen aus den im Skriptlauf gelesenen Listen.
+!// Kandidaten sind Zuordnungen für Dauer-Ein oder HK4-Frostbedarf sowie Schaltlisteneinträge.
 !// Normale Phasen im vorgezogenen AUS-Fenster schützen nicht mehr gegenseitig.
 !// Kanal-ID statt Aliasname vergleichen; sechs Pflichtfelder und HS-Sensor überspringen.
 string gsKandidaten = VarNamen.Replace("+","#").Replace(";","#") # "#" # SListe;
@@ -187,6 +207,7 @@ string gsKanal;
 object gsObjRaum;
 object gsObjKanal;
 boolean gsGeschuetzt;
+boolean gsFrostschutz;
 
 !// Beginn aussere Schleife------------------------------------------
 !// Element von der Schaltliste nehmen und die dazu gehörige Raumvariablen suchen.
@@ -212,6 +233,8 @@ foreach(SLEintrag,SListe.Split("#")){
   !// Parameter für aktuellen Schaltvorgang.
   string RVN      = SLEintrag.StrValueByIndex(";",0);
   real SDFlag     = SLEintrag.StrValueByIndex(";",3).ToFloat();
+  !// Alte feste Frostschutzphasen (-4) nicht mehr ausführen; Frostschutzbedarf kommt aus HK4-Frostschutz.
+  if (SDFlag==-4) { continue; }
   integer EIN     = SLEintrag.StrValueByIndex(";",4).ToTime().ToInteger();
   integer AUS     = SLEintrag.StrValueByIndex(";",5).ToTime().ToInteger();
 
@@ -406,7 +429,7 @@ foreach(SLEintrag,SListe.Split("#")){
         !// Prüfe ob eine andere aktive EIN-Phase für diesen Raum besteht (SDFlag>=0).
         !// Wenn ja, wird nicht ausgeschaltet — der älteste Schaltbefehl gilt weiter
         !// für die gesamte überlappende Zeit. Das vermeidet unnötige AUS/EIN-Zyklen.
-        boolean hatAktivePhase = false;
+        boolean hatAktivePhase = FrostschutzGueltig.Contains(";" # RVN # ";");
         string grdSL = "#" # SListe;
         integer grdPos = grdSL.Find("#" # RVN # ";");
         while (grdPos >= 0) {
@@ -427,24 +450,25 @@ foreach(SLEintrag,SListe.Split("#")){
           grdPos = grdSL.Find("#" # RVN # ";");
         }
         if (hatAktivePhase) {
-          if(log) {logObj.State(RaumLogName # " AUS unterdrückt - überlappender Termin aktiv");}
-          if(DEBUG) {WriteLine(RaumLogName # " AUS unterdrückt - überlappender Termin aktiv");}
+          if(log) {logObj.State(RaumLogName # " AUS unterdrückt: Kalender- oder Frostbedarf aktiv");}
+          if(DEBUG) {WriteLine(RaumLogName # " AUS unterdrückt: Kalender- oder Frostbedarf aktiv");}
         } else {
         foreach(AktAktor,AktorenListe.Split(";")){
           objAktor = dom.GetObject(AktAktor);
           if (AktAktor && objAktor){
-            !// Prüfen, ob ein anderer Raum durch Dauer-Ein oder einen aktiven Termin denselben Schaltaktor benötigt.
+            !// Prüfen, ob ein anderer Raum durch Dauer-Ein, HK4-Frostschutz oder einen aktiven Termin denselben Schaltaktor benötigt.
             gsGeschuetzt = false;
             if ((HSFlag=="S") || (HSFlag=="HS")){
-              !// Raumzuordnungen erfassen Dauer-Ein ohne Termin; Listeneinträge liefern die Heizintervalle.
+              !// Raumzuordnungen erfassen Dauer-Ein oder HK4-Frostbedarf ohne Termin; Listeneinträge liefern die Heizintervalle.
               foreach(gsEintrag,gsKandidaten.Split("#")){
                 gsObjRaum = dom.GetObject(gsEintrag.StrValueByIndex(";",0));
                 !// Nur andere S/HS-Räume prüfen. Eigene Überlappungen wurden bereits oben behandelt.
                 if ((!gsObjRaum) || (gsEintrag.StrValueByIndex(";",0)==RVN)) { continue; }
                 gsRVI = gsObjRaum.State();
                 if ((gsRVI.StrValueByIndex(";",1)!="S") && (gsRVI.StrValueByIndex(";",1)!="HS")) { continue; }
-                !// Dauer-Ein benötigt kein Intervall; sonst Dauer-Aus und Sonderbefehle ausschließen.
-                if (gsRVI.StrValueByIndex(";",0).ToInteger()!=3){
+                !// Dauer-Ein oder HK4-Frostschutz benötigt kein Kalenderintervall; sonst Dauer-Aus und Sonderbefehle ausschließen.
+                gsFrostschutz=((gsRVI.StrValueByIndex(";",1)=="HS") && FrostschutzGueltig.Contains(";" # gsEintrag.StrValueByIndex(";",0) # ";"));
+                if ((!gsFrostschutz) && (gsRVI.StrValueByIndex(";",0).ToInteger()!=3)){
                   if ((gsRVI.StrValueByIndex(";",0).ToInteger()==2) || (!gsEintrag.Contains(";")) || (gsEintrag.StrValueByIndex(";",3).ToFloat()<0)) { continue; }
                   gsEIN = gsEintrag.StrValueByIndex(";",4).ToTime().ToInteger();
                   gsAUS = gsEintrag.StrValueByIndex(";",5).ToTime().ToInteger();
@@ -527,7 +551,7 @@ foreach(SLEintrag,SListe.Split("#")){
     !// Und wir schalten nur ein wenn die Einschaltzeit mehr als 5min beträgt
     if(((EIN+300)<AUS) && (EIN<=NOW) && (AUS>NOW)){
       !// Da wir die Heizung einschalten, setzen wir den Raum in die Heizliste
-      if (RVNListeAn.Find(RVN # ";")<0){
+      if (!(";" # RVNListeAn).Contains(";" # RVN # ";")){
         RVNListeAn=RVNListeAn # RVN # ";";
       }
       !// Wir schalten aber nur, wenn er noch nicht geschaltet ist
@@ -583,6 +607,44 @@ foreach(SLEintrag,SListe.Split("#")){
   }
 }
 !// Ende äußere Schleife---------------------------------------------
+
+!// HK4-Frostbedarf schalten------------------------------------------
+!// Eigener Raumdurchlauf ohne künstliche Termine, Zeiten oder Kalenderänderung.
+!// Die vorbereitete Aktorenliste überspringt bereits die HS-Temperaturquelle.
+foreach(fsRaum,FrostschutzGueltig.Split(";")) {
+  if (fsRaum=="") { continue; }
+  fsObjRaum=dom.GetObject(fsRaum);
+  string fsRVI=fsObjRaum.State();
+  integer fsStatus=fsRVI.StrValueByIndex(";",0).ToInteger();
+  if (!(";" # RVNListeAn).Contains(";" # fsRaum # ";")) {
+    RVNListeAn=RVNListeAn # fsRaum # ";";
+  }
+  if ((fsStatus==0) || (fsStatus==2)) {
+    string fsSchluessel="\t" # fsRaum # "#";
+    iPos=RaumAktorenListe.Find(fsSchluessel);
+    iPos=iPos+fsSchluessel.Length();
+    AktorenListe=RaumAktorenListe.Substr(iPos).StrValueByIndex("\t",0);
+    foreach(AktAktor,AktorenListe.Split(";")) {
+      objAktor=dom.GetObject(AktAktor);
+      if (AktAktor && objAktor) {
+        objDP=objAktor.DPByHssDP("STATE");
+        if (objDP) {
+          objDP.State(1);
+          if(log) { logObj.State(fsRaum # ": " # AktAktor # " Frostbedarf einschalten."); }
+          if(DEBUG) { WriteLine(fsRaum # ": " # AktAktor # " Frostbedarf einschalten."); }
+        } else {
+          if(log) { logObj.State(fsRaum # ": Datenpunkt STATE nicht vorhanden!"); }
+          if(DEBUG) { WriteLine(fsRaum # ": Datenpunkt STATE nicht vorhanden!"); }
+        }
+      } else {
+        if(log) { logObj.State(fsRaum # ": " # AktAktor # " Objekt existiert nicht!"); }
+        if(DEBUG) { WriteLine(fsRaum # ": " # AktAktor # " Objekt existiert nicht!"); }
+      }
+    }
+    fsObjRaum.State("1;" # fsRVI.Substr(2,fsRVI.Length()-2));
+  }
+}
+!// Ende HK4-Frostbedarf schalten-------------------------------------
 
 !// Nachtschaltung---------------------------------------------------
 
@@ -667,7 +729,8 @@ if((Flag_Hand_Grundtemp!=false) && (NOW.ToTime().Format("%H%M")>="0057") && (NOW
               if ((!gsObjRaum) || (gsEintrag.StrValueByIndex(";",0)==RVN)) { continue; }
               gsRVI = gsObjRaum.State();
               if ((gsRVI.StrValueByIndex(";",1)!="S") && (gsRVI.StrValueByIndex(";",1)!="HS")) { continue; }
-              if (gsRVI.StrValueByIndex(";",0).ToInteger()!=3){
+              gsFrostschutz=((gsRVI.StrValueByIndex(";",1)=="HS") && FrostschutzGueltig.Contains(";" # gsEintrag.StrValueByIndex(";",0) # ";"));
+              if ((!gsFrostschutz) && (gsRVI.StrValueByIndex(";",0).ToInteger()!=3)){
                 if ((gsRVI.StrValueByIndex(";",0).ToInteger()==2) || (!gsEintrag.Contains(";")) || (gsEintrag.StrValueByIndex(";",3).ToFloat()<0)) { continue; }
                 gsEIN = gsEintrag.StrValueByIndex(";",4).ToTime().ToInteger();
                 gsAUS = gsEintrag.StrValueByIndex(";",5).ToTime().ToInteger();
@@ -801,7 +864,7 @@ foreach(RaumEintrag,RaumAktorenListe){
   !// befindet und nicht in der Liste der beheizten/geschalteten Räume enthalten ist. Evtl. wurde
   !// ein Ausschaltpunkt versäumt oder der Termin wurde entfernt.
   aktuellerSchaltZustand = RVI.StrValueByIndex(";",0).ToInteger();
-  if((RVNListeAn.Find(RVN # ";")<0) && (aktuellerSchaltZustand==1)){
+  if((!(";" # RVNListeAn).Contains(";" # RVN # ";")) && (aktuellerSchaltZustand==1)){
     !// Reset der Heizvariablen von 1 auf 0. Da die Heizliste leer ist, sollte der Eintrag
     !// in der Raumliste auch auf 0 stehen.
     dom.GetObject(RVN).State("0;" # RVI.Substr(2,RVI.Length()-2));
@@ -821,7 +884,8 @@ foreach(RaumEintrag,RaumAktorenListe){
             if ((!gsObjRaum) || (gsEintrag.StrValueByIndex(";",0)==RVN)) { continue; }
             gsRVI = gsObjRaum.State();
             if ((gsRVI.StrValueByIndex(";",1)!="S") && (gsRVI.StrValueByIndex(";",1)!="HS")) { continue; }
-            if (gsRVI.StrValueByIndex(";",0).ToInteger()!=3){
+            gsFrostschutz=((gsRVI.StrValueByIndex(";",1)=="HS") && FrostschutzGueltig.Contains(";" # gsEintrag.StrValueByIndex(";",0) # ";"));
+            if ((!gsFrostschutz) && (gsRVI.StrValueByIndex(";",0).ToInteger()!=3)){
               if ((gsRVI.StrValueByIndex(";",0).ToInteger()==2) || (!gsEintrag.Contains(";")) || (gsEintrag.StrValueByIndex(";",3).ToFloat()<0)) { continue; }
               gsEIN = gsEintrag.StrValueByIndex(";",4).ToTime().ToInteger();
               gsAUS = gsEintrag.StrValueByIndex(";",5).ToTime().ToInteger();

@@ -137,8 +137,12 @@ def compile_hsc(block):
     return compile("\n".join(lines), "<Gemeinsame-Aktoren HSC-Mock>", "exec")
 
 
-CANDIDATES = compile_hsc(next(line for line in SOURCE.splitlines()
-                              if line.startswith("string gsKandidaten =")))
+CANDIDATES = compile_hsc(SOURCE[SOURCE.index("string gsKandidaten ="):
+                               SOURCE.index("!// Beginn aussere Schleife")])
+FROST_READ = compile_hsc(SOURCE[SOURCE.index("object objFrostschutz="):
+                                SOURCE.index("string AktAktor;")])
+FROST_SWITCH = compile_hsc(SOURCE.split("!// HK4-Frostbedarf schalten", 1)[1].split(
+    "!// Ende HK4-Frostbedarf schalten", 1)[0].split("\n", 1)[1])
 PREPARATION = compile_hsc('string RVNListe = VarNamen.Replace("+", ";");' + SOURCE.split(
     'string RVNListe = VarNamen.Replace("+", ";");', 1)[1].split(
     "!// Hilfswerte für die direkte Prüfung", 1)[0])
@@ -197,7 +201,7 @@ def entry(room, start=0, end=2000, sd=0):
 
 
 class Scenario:
-    def __init__(self, rooms=None, entries=None, now=1200, configured=None):
+    def __init__(self, rooms=None, entries=None, now=1200, configured=None, requests=None):
         self.writes = []
         rooms = rooms or {"A": (1, "S", ["X"]), "B": (1, "S", ["X"])}
         objects = {}
@@ -210,6 +214,8 @@ class Scenario:
                                               Point(self.writes, actor, 1))
         if "Alias" in objects and "X" in objects:
             objects["Alias"] = objects["X"]
+        if requests is not None:
+            objects["HK4-Frostschutz"] = Point([], "HK4-Frostschutz", Text(requests))
         self.dom = mock.Dom(objects)
         entries = entries if entries is not None else [entry("A", end=1200), entry("B")]
         self.env = dict(dom=self.dom, VarNamen=Text(";".join(rooms) if configured is None else configured),
@@ -227,8 +233,9 @@ class Scenario:
             self.env["NOW"] = now
         if entries is not None:
             self.env["SListe"] = Text("#".join(entries))
-        exec(CANDIDATES, self.env)
+        exec(FROST_READ, self.env)
         exec(PREPARATION, self.env)
+        exec(CANDIDATES, self.env)
 
     def records(self):
         return [record for record in self.env["RaumAktorenListe"].Split("\t") if record]
@@ -252,6 +259,70 @@ class Scenario:
 
 
 class SharedTests(unittest.TestCase):
+    def test_foreign_frost_protects_all_off_paths_before_status_switch(self):
+        for path in ("normal", "night", "fallback"):
+            for status in (0, 2):
+                with self.subTest(path=path, status=status):
+                    s = Scenario({"A": (0 if path == "night" else 1, "S", ["X", "Y"]),
+                                  "B": (status, "HS", ["Sensor", "X"])},
+                                 entries=[entry("A", end=1200)], requests="B")
+                    self.assertEqual(s.env["FrostschutzGueltig"], ";B;")
+                    if path == "fallback":
+                        exec(FALLBACK, s.env)
+                    else:
+                        s.switch("A", night=path == "night")
+                    self.assertNotIn("X", s.off())
+                    self.assertIn("Y", s.off())
+                    self.assertTrue(s.dom.objects["A"].State().startswith("0;"))
+                    self.assertTrue(s.dom.objects["B"].State().startswith(str(status) + ";"))
+
+    def test_frost_alias_channel_ids_and_invalid_requests(self):
+        for other, protected in (("Alias", True), ("X11", False)):
+            s = Scenario({"A": (1, "S", ["X"]), "B": (0, "HS", ["Sensor", other])},
+                         entries=[entry("A", end=1200)], requests="B")
+            if other == "Alias":
+                original = s.dom.objects["X"]
+                s.dom.objects["Alias"] = Channel(original.ID(), original.points["STATE"])
+                self.assertIsNot(s.dom.objects["Alias"], original)
+            s.switch("A")
+            self.assertEqual(s.off(), [] if protected else ["X"])
+        for mode, configured, request in (("H", "A;B", "B"), ("S", "A;B", "B"),
+                                           ("V", "A;B", "B"), ("HS", "A", "B"),
+                                           ("HS", "A;B", "BB")):
+            s = Scenario({"A": (1, "S", ["X"]), "B": (0, mode, ["Sensor", "X"])},
+                         entries=[entry("A", end=1200)], configured=configured, requests=request)
+            s.switch("A")
+            self.assertEqual(s.off(), ["X"])
+
+    def test_full_prefixed_frost_names_are_exact_in_all_off_paths(self):
+        for path in ("normal", "night", "fallback"):
+            for request, protected in (("P-HKG-Raum-B", True), ("P-HKG-Raum-BB", False)):
+                s = Scenario({"P-HKG-Raum-A": (0 if path == "night" else 1, "S", ["X"]),
+                              "P-HKG-Raum-B": (0, "HS", ["Sensor", "Alias"])},
+                             entries=[entry("P-HKG-Raum-A", end=1200)], requests=request)
+                s.env["vrp"] = Text("P-")
+                # Die HK4-Variable trägt denselben Präfix wie alle Systemvariablen.
+                s.dom.objects["P-HK4-Frostschutz"] = s.dom.objects.pop("HK4-Frostschutz")
+                s.prepare()
+                if path == "fallback":
+                    exec(FALLBACK, s.env)
+                else:
+                    s.switch("P-HKG-Raum-A", night=path == "night")
+                self.assertEqual(s.off(), [] if protected else ["X"])
+
+    def test_removed_foreign_frost_last_need_switches_off(self):
+        s = Scenario({"A": (1, "S", ["X"]), "B": (0, "HS", ["Sensor", "X"])},
+                     entries=[entry("A", end=1200)], requests="B")
+        s.switch("A")
+        self.assertEqual(s.off(), [])
+        exec(FROST_SWITCH, s.env)
+        self.assertTrue(s.dom.objects["B"].State().startswith("1;"))
+        s.dom.objects["HK4-Frostschutz"].value = Text("")
+        s.prepare()
+        s.env["RVNListeAn"] = Text("")
+        exec(FALLBACK, s.env)
+        self.assertEqual(s.off(), ["X"])
+
     def test_normal_prepared_actor_hash_and_trailing_empty_fields(self):
         s = Scenario({"A": (1, "S", ["X#Relais", "", "Y", ""])},
                      entries=[entry("A", end=1200)])

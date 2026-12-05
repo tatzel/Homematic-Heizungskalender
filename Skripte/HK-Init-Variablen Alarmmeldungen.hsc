@@ -1,6 +1,6 @@
 !// Manuelle Einrichtung optionaler Alarmvariablen des Heizkalenders
 !//================================================================================================
-!// Stand:    04.12.2026
+!// Stand:    05.12.2026
 !//------------------------------------------------------------------------------------------------
 !// Copyright (C) 2026 by Team Heizkalender
 !// Dieser Teil des Heizkalenders ist freie Software und wird unter der GNU General Public License
@@ -8,6 +8,7 @@
 !// Es besteht keinerlei Garantie oder Haftung. Nutzung auf eigene Verantwortung.
 !//================================================================================================
 !//
+!// TT:  2026-12-05 Frostalarm in die eigenständige Init 4 auslagern, drei Basisalarme unverändert erhalten.
 !// TT:  2026-12-04 Alarmvariable in HK1-Alarm-Termineinlesen umbenennen und Kommentar zur Alarmkonfiguration präzisieren.
 !// TT:  2026-12-03 Drei native Systemalarme mit binärer Bedingung inaktiv anlegen, vorhandene Objekte unverändert erhalten.
 !//

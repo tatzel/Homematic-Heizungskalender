@@ -90,20 +90,25 @@ Dafür stehen vier Betriebsmodi zur Verfügung:
 
     Typische Komponenten sind Thermostate zur Temperaturmessung und Schaltaktoren zur Steuerung der Heizung.
 
-    !!! warning "HS: keine automatische Grundtemperaturhaltung und kein kalenderunabhängiger Frostschutz"
+    !!! warning "HS: keine automatische Grundtemperaturhaltung"
 
         Außerhalb der geplanten Heizphasen schaltet der Heizkalender die
         Schaltaktoren aus, sofern kein weiterer aktiver Termin oder Dauer-Ein
-        besteht. Eine unterschrittene Raum- oder Grundtemperatur schaltet sie
-        nicht automatisch wieder ein. Die Grundtemperatur dient in diesem Modus
+        besteht. Ohne zusätzlich aktivierten Frostschutz schaltet eine
+        unterschrittene Raum- oder Grundtemperatur sie nicht automatisch wieder
+        ein. Die Grundtemperatur dient in diesem Modus
         der Vorheizberechnung, nicht als aktiv geregelte Temperaturuntergrenze.
 
         Bei längeren terminfreien Zeiten, etwa während der Weihnachtsferien,
         ist deshalb eine ausreichende Temperaturhaltung durch die Anlage oder
         eine zusätzliche Schutzregelung sicherzustellen. Eine eingeschaltete
         Therme allein genügt nicht, wenn die Raumaktoren den Heizwasserdurchfluss
-        sperren. Ein kalenderunabhängiger Frostschutz für HS ist derzeit nicht
-        implementiert. Frostschutzfunktionen der Heizungsanlage sind davon
+        sperren. Das separat einzurichtende
+        [Frostschutzskript 4](entwickler.md#hk4-frostschutz) kann unter 5 °C
+        zusätzlichen Heizbedarf melden. Es arbeitet temperaturgeführt, ohne feste
+        Schutzstunden. Das Programm muss ausdrücklich aktiviert werden und ist
+        kein garantierter Leitungsschutz.
+        Frostschutzfunktionen der Heizungsanlage sind davon
         getrennt zu prüfen.
 
 - **Schalten**
@@ -126,8 +131,9 @@ Im Modus *Heizen* setzt der Heizkalender außerhalb der Nutzungszeiten die
 Grundtemperatur als Sollwert am Thermostat. Das Thermostat kann diese Temperatur
 nur halten, wenn die Wärmeversorgung verfügbar ist. Im Modus *Heizen und
 Schalten* werden dagegen die Raumaktoren ausgeschaltet; eine automatische
-Grundtemperaturhaltung oder ein kalenderunabhängiger Frostschutz ist dort nicht
-vorhanden. Kalendertermine bestimmen die normalen Heizphasen.
+Grundtemperaturhaltung ist dort nicht vorhanden. Kalendertermine bestimmen die
+normalen Heizphasen; ein ausdrücklich aktiviertes Frostschutzprogramm kann
+zusätzlichen Heizbedarf erzeugen.
 
 Dadurch lassen sich 15 bis 25 Prozent Heizenergie sparen, ohne dass jemand vor Ort
 die Heizung manuell bedienen muss.
@@ -875,7 +881,7 @@ Läuft die Heizung bereits mit der üblichen Wohlfühltemperatur, bleibt diese e
 
 ## Laufende Schaltlistenprüfung
 
-Unabhängig von der Nachtschaltung prüft `HK-Skript 3` bei jedem Lauf die Räume aus `HK2-HKG-Liste`. Für Räume im normalen Schaltzustand Ein (Status 1) wird geprüft, ob ein passender aktiver Listeneintrag vorhanden war. Fehlt er, etwa nach Terminlöschung oder verpasstem Ausschaltzeitpunkt, setzt die Auffanglogik den Raum auf Aus und steuert die Aktoren entsprechend an.
+Unabhängig von der Nachtschaltung prüft `HK-Skript 3` bei jedem Lauf die Räume aus `HK2-HKG-Liste`. Für Räume im Schaltzustand Ein (Status 1) wird geprüft, ob Kalenderbedarf oder eine gültige Anforderung aus `HK4-Frostschutz` besteht. Fehlen beide, etwa nach Terminlöschung oder dem Ende des Frostschutzbedarfs, setzt die Auffanglogik den Raum auf Aus und steuert die Aktoren entsprechend an.
 
 Die Schaltlistenprüfung ist das Gegenstück zur Nachtschaltung: sie greift sofort im laufenden Betrieb, während die
 Nachtschaltung als nächtliche Generalabsicherung dient.
@@ -890,13 +896,14 @@ Würde eine Heizung manuell eingeschaltet werden und der Nutzer vergisst das Aus
 
 Ist `HK2-Hand-Grundtemp` auf `true` gesetzt, führt Skript 3 im Zeitfenster um 01:00 Uhr die Nachtschaltung aus:
 
-- Eine normale aktive Heizphase (Status 1) wird dabei übersprungen.
+- Aktiver Kalender- oder HK4-Frostschutzbedarf (Status 1) wird dabei übersprungen.
 - Bei Status 0 oder Dauer-Aus (Status 2) wird die konfigurierte Grundtemperatur beziehungsweise Aus angesteuert.
 - Dauer-Ein (Status 3) bleibt als dauerhafter Zustand berücksichtigt: Zieltemperatur beziehungsweise Ein wird angesteuert.
 - Im Modus HS wird nur der Schaltaktor angesteuert, nicht die Temperaturquelle.
 
 Ein gemeinsam verwendeter Schaltaktor wird dabei nicht ausgeschaltet, solange
-ihn eine aktive Schaltphase oder Dauer-Ein eines anderen S-/HS-Raums benötigt.
+ihn eine aktive Schaltphase, Dauer-Ein oder eine gültige HK4-Frostschutzanforderung
+eines anderen Raums benötigt. Frostschutzanforderungen gelten nur für HS-Räume.
 
 Die Prüfung und das Schalten erfolgen direkt am Aktor auf der CCU, nicht nur in
 der Systemvariablen.

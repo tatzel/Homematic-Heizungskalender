@@ -145,6 +145,10 @@ set rega_script {
     string abruf = "";
     if (sv6) { abruf = sv6.Value(); }
     result = result # "\n===ABRUF===\n" # abruf;
+    var sv7 = dom.GetObject(addonPrefix # "HK4-Frostschutz");
+    string frost = "";
+    if (sv7) { frost = sv7.Value(); }
+    result = result # "\n===FROST===\n" # frost;
     WriteLine(result);
 }
 
@@ -161,6 +165,19 @@ if {[string equal [string range $raw 0 11] "===PREFIX==="]} {
     set prefix_end [string first "\n" $raw]
     set addon_prefix [string trimright [string range $raw 12 [expr {$prefix_end - 1}]] "\r"]
     set raw [string range $raw [expr {$prefix_end + 1}] end]
+}
+
+# Frostschutzanforderungen (optional): Semikolonliste vollstaendiger Raumvariablennamen.
+set frost_sep "\n===FROST===\n"
+set frost_requests {}
+set pf [string first $frost_sep $raw]
+if {$pf >= 0} {
+    # Nur das Zeilenende der WriteLine-Ausgabe entfernen; Namen bleiben unveraendert.
+    set frost_raw [string trimright [string range $raw [expr {$pf + [string length $frost_sep]}] end] "\r\n"]
+    set raw [string range $raw 0 [expr {$pf - 1}]]
+    foreach frost_item [split $frost_raw ";"] {
+        if {![string equal $frost_item ""]} { lappend frost_requests $frost_item }
+    }
 }
 
 # Abrufzeit der Aussentemperatur (optional) als letzten, eigenen Abschnitt abtrennen,
@@ -222,13 +239,23 @@ foreach entry [split $schaltliste_raw "#"] {
     set start_ts [parse_hk2_ts [lindex $fields 1]]
     set end_ts [parse_hk2_ts [lindex $fields 2]]
     if {$start_ts <= 0 || $end_ts <= 0} { continue }
-    lappend sl_by_room($rvar) [list $start_ts $end_ts [parse_hk2_ts [lindex $fields 4]]]
+    lappend sl_by_room($rvar) [list $start_ts $end_ts [parse_hk2_ts [lindex $fields 4]] [lindex $fields 3]]
 }
 
 proc entries_for_room {varname rooms_var} {
     upvar $rooms_var rooms
     if {![info exists rooms($varname)]} { return {} }
     return [lsort -index 0 -integer $rooms($varname)]
+}
+
+# Termintext eines Schaltlisteneintrags (Zeiten sind intern formatiert).
+proc format_phase_termin {entry} {
+    return [format_termin [format_ts [lindex $entry 0]] [format_ts [lindex $entry 1]]]
+}
+
+# Frostschutz angefordert: exakter Namensvergleich mit dem vollstaendigen Raumvariablennamen.
+proc frost_requested {varname requests} {
+    return [expr {[lsearch -exact $requests $varname] >= 0}]
 }
 
 # ---------------------------------------------------------------------------
@@ -493,19 +520,21 @@ if {[llength $raeume] == 0} {
 
         # Termin-Spalte: ein - aus, bei mehreren Eintraegen als <details> aufklappbar
         if {[llength $entries] > 1} {
-            set first_termin [format_termin \
-                [format_ts [lindex [lindex $entries 0] 0]] \
-                [format_ts [lindex [lindex $entries 0] 1]]]
+            set first_termin [format_phase_termin [lindex $entries 0]]
             set termin_cell "<details class=\"hk-termin-details\" open><summary>$first_termin</summary>"
             foreach e [lrange $entries 1 end] {
-                set t [format_termin [format_ts [lindex $e 0]] [format_ts [lindex $e 1]]]
+                set t [format_phase_termin $e]
                 append termin_cell "<div>$t</div>"
             }
             append termin_cell "</details>"
         } elseif {[llength $entries] == 1} {
-            set termin_cell [format_termin $ein_str $aus_str]
+            set termin_cell [format_phase_termin $entry]
         } else {
             set termin_cell ""
+        }
+        # Anforderung aus HK4-Frostschutz: nur Hinweis, keine Aussage zum Aktorzustand.
+        if {[frost_requested $varname $frost_requests]} {
+            set termin_cell "<div><strong>Frostschutz angefordert</strong></div>$termin_cell"
         }
 
         set modus_str [format_hsflag $modus]
