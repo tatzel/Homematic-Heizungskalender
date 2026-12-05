@@ -1,4 +1,4 @@
-!// Skript 3 für das Schalten der Heizgruppen
+!// Skript 3: Aktoransteuerung, EGN-Fork mit Schutz gemeinsam verwendeter Schaltaktoren
 !//================================================================================================
 !// Stand:    05.12.2026
 !// Autoren:  Lukas Helduser    (Youtube: https://www.youtube.com/LukasvandeHaag)
