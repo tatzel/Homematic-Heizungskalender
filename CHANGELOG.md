@@ -13,6 +13,10 @@ Diese Datei **ergänzt** die Changelog-Blöcke in den Datei-Headern (`!// MRi:` 
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- Heizgruppen-Tool: Internes CCU-Systemgerät vor der Gerätetypabfrage überspringen, damit beim Start keine XML-RPC-Warnung wegen einer leeren Schnittstellenadresse entsteht. Gruppenauswahl und Moduskorrektur bleiben unverändert.
+
 ## [2026-12-08]
 
 ### Hinzugefügt
