@@ -13,6 +13,10 @@ Diese Datei **ergänzt** die Changelog-Blöcke in den Datei-Headern (`!// MRi:` 
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- Addon-Paketbau: `codemap.md` auf allen Verzeichnisebenen aus Archiv und Prüfsummenmanifest ausschließen.
+
 ## [2026-12-15]
 
 ### Geändert

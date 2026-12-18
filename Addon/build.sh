@@ -18,7 +18,7 @@ trap 'exit 1' 1 2 15
 mkdir "${STAGE}/package"
 export COPYFILE_DISABLE=1
 tar -cf "${STAGE}/payload.tar" -C "${SCRIPT_DIR}/src" \
-  --exclude='.DS_Store' --exclude='._*' \
+  --exclude='.DS_Store' --exclude='._*' --exclude='codemap.md' \
   VERSION update_script heizkalender/www rc.d
 tar -xf "${STAGE}/payload.tar" -C "${STAGE}/package"
 cd "${STAGE}/package"

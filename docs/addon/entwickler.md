@@ -206,7 +206,7 @@ heizkalender-addon-<Version>.tar.gz
 
 Das Skript liest die Version aus `Addon/src/VERSION` und legt das Archiv unter `Addon/build/heizkalender-addon-<Version>.tar.gz` ab. Das `build/`-Verzeichnis ist per `.gitignore` vom Repository ausgeschlossen.
 
-Das Archiv enthält im Root `VERSION`, `update_script`, `heizkalender-addon.sha256` und die Verzeichnisse `heizkalender/` und `rc.d/`. Der Paketbau erstellt das Prüfsummenmanifest aus den tatsächlich archivierten regulären Dateien einschließlich VERSION, Installationsskript, Webdateien und rc.d-Skript. Das Manifest selbst wird nicht gehasht. Ein isoliertes Build-Verzeichnis verhindert erzeugte Dateien unter `Addon/src/`; macOS-Metadaten werden ausgeschlossen. Für SHA256 wird `sha256sum` oder ersatzweise `shasum -a 256` verwendet.
+Das Archiv enthält im Root `VERSION`, `update_script`, `heizkalender-addon.sha256` und die Verzeichnisse `heizkalender/` und `rc.d/`. Der Paketbau erstellt das Prüfsummenmanifest aus den tatsächlich archivierten regulären Dateien einschließlich VERSION, Installationsskript, Webdateien und rc.d-Skript. Das Manifest selbst wird nicht gehasht. Ein isoliertes Build-Verzeichnis verhindert erzeugte Dateien unter `Addon/src/`; macOS-Metadaten und `codemap.md` werden in allen Verzeichnisebenen ausgeschlossen. Die Codemaps gehören damit weder zum Archiv noch zum Prüfsummenmanifest. Für SHA256 wird `sha256sum` oder ersatzweise `shasum -a 256` verwendet.
 
 **Ablauf bei Installation/Update durch die CCU:**
 

@@ -147,6 +147,7 @@ exec "{real}" "$@"
             members = tar.getmembers()
             files = {m.name for m in members if m.isfile()}
             self.assertFalse(any(Path(m.name).name == '.DS_Store' or Path(m.name).name.startswith('._') for m in members))
+            self.assertFalse(any(Path(m.name).name == 'codemap.md' for m in members))
             # Kein Verfolgen fremder Symlink-Baeume beim Packen.
             self.assertNotIn('heizkalender/www/outside/secret', files)
             for member in members:
@@ -157,10 +158,13 @@ exec "{real}" "$@"
         manifest = unpack / 'heizkalender-addon.sha256'
         entries = {}
         for line in manifest.read_text().splitlines():
-            digest, filename = line.split('  ', 1)
+            digest, marked_filename = line.split(' ', 1)
+            self.assertIn(marked_filename[0], (' ', '*'))
+            filename = marked_filename[1:]
             entries[filename] = digest
             self.assertEqual(hashlib.sha256((unpack / filename).read_bytes()).hexdigest(), digest)
         self.assertEqual(set(entries), files - {'heizkalender-addon.sha256'})
+        self.assertFalse(any(Path(filename).name == 'codemap.md' for filename in entries))
         self.assertEqual(list(entries), sorted(entries))
         # macOS sha256sum hat teils kein -s, shasum bietet die gleiche Statuspruefung.
         sha_help = subprocess.run(['sha256sum', '--help'], capture_output=True, text=True) if shutil.which('sha256sum') else None
@@ -190,6 +194,10 @@ exec "{real}" "$@"
         for folder in (fixture / 'src', fixture / 'src/heizkalender/www', fixture / 'src/rc.d'):
             (folder / '.DS_Store').write_text('metadata')
             (folder / '._hidden').write_text('metadata')
+            (folder / 'codemap.md').write_text('# Lokale Codemap\n')
+        nested = fixture / 'src/heizkalender/www/nested'
+        nested.mkdir()
+        (nested / 'codemap.md').write_text('# Verschachtelte Codemap\n')
         outside = self.area / 'outside'
         outside.mkdir()
         (outside / 'secret').write_text('nicht packen')
@@ -197,7 +205,7 @@ exec "{real}" "$@"
         # Zweiter echter Bau mit shasum-Fallback, ohne sha256sum im PATH.
         tools = self.area / 'build-bin'
         tools.mkdir()
-        for cmd in ('sh', 'dirname', 'cat', 'mkdir', 'mktemp', 'rm', 'tar', 'find', 'sort', 'shasum', 'du', 'cut'):
+        for cmd in ('sh', 'dirname', 'cat', 'mkdir', 'mktemp', 'rm', 'tar', 'chmod', 'find', 'sort', 'shasum', 'du', 'cut'):
             tools.joinpath(cmd).symlink_to(shutil.which(cmd))
         self.verify_package(fixture, dict(os.environ, PATH=str(tools)))
 
