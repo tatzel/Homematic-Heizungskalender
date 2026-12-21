@@ -1,6 +1,6 @@
 !// Skript 2 zur Berechnung der Schaltzeiten
 !//================================================================================================
-!// Stand:    09.12.2026
+!// Stand:    21.12.2026
 !// Autoren:  Lukas Helduser    (Youtube: https://www.youtube.com/LukasvandeHaag)
 !//           Martin Richter    (heizkalender@m-ri.de) http://blog.m-ri.de/
 !// Projekt:  Helmut Diedrichs  (helmut@diedrichs.de) https://diedrichs.de
@@ -14,6 +14,11 @@
 !//
 !// Skript sollte alle 5min laufen
 !//
+!// TT:  2026-12-21 Raumkonfiguration nur bei DEBUG ausgeben; Termin- und Schaltzeiten mit Datum protokollieren, um Termine verschiedener Tage zu unterscheiden.
+!//                 Heizberechnungen und übernommene Schaltzeiten mit "Raum Betriebsart:" ausgeben.
+!//                 Originaltermine als "Raum Termin: Beginn - Ende; Parameter: Wert" ausgeben; Zeitspannen mit Bindestrich trennen.
+!//                 HS-Anzeigetexte einheitlich als "Heizen+Schalten" ausgeben.
+!//                 Ausführliche Heizberechnungen für bessere Lesbarkeit weiterhin nur mit Uhrzeiten ausgeben.
 !// MRi: 2026-12-09 HS-Vorheizzeit mit Raumtemperatur aus einer CCU-Zahlvariable berechnen und die Temperaturabfrage protokollieren.
 !// MRi: 2026-12-07 Logging-Vergleich klammern, Reststring direkt lesen und Sensor vor der Typprüfung absichern.
 !// MRi  2026-12-07 V aus den Schaltprotokollen entfernt.
@@ -212,17 +217,17 @@ foreach(TLEintrag,TerminListe){
     if (HSFlag=="HS"){
       strTemp = "Heizen+Schalten: ";
     }
-    if(log) {logObj.State("---Schaltlisteneintrag für Ressource " # AktSRName # "(" # AktSR # ") " # strTemp # EIN.ToTime().Format("%X").Substr(0,5) # " / " #
-                                            AUS.ToTime().Format("%X").Substr(0,5) # "  Parameter " # cap);}
-    if(DEBUG)  {WriteLine("---Schaltlisteneintrag für Ressource " # AktSRName # "(" # AktSR # ") " # strTemp # EIN.ToTime().Format("%X").Substr(0,5) # " / " #
-                                            AUS.ToTime().Format("%X").Substr(0,5) # "  Parameter " # cap);}
+    if(log) {logObj.State(AktSRName # "(" # AktSR # ") Termin: " # EIN.ToTime().Format("%d.%m.%Y %H:%M") # " - " #
+                                            AUS.ToTime().Format("%d.%m.%Y %H:%M") # "; Parameter: " # cap);}
+    if(DEBUG)  {WriteLine(AktSRName # "(" # AktSR # ") Termin: " # EIN.ToTime().Format("%d.%m.%Y %H:%M") # " - " #
+                                            AUS.ToTime().Format("%d.%m.%Y %H:%M") # "; Parameter: " # cap);}
   }else{
     !// SCHALTEN / VARIABLE: Originaltermin protokollieren; feste Raumversätze folgen später.
     string strTemp = "Schalten: ";
-    if(log) {logObj.State("---Schaltlisteneintrag für Ressource " # AktSRName # "(" # AktSR # ") " # strTemp # EIN.ToTime().Format("%X").Substr(0,5) # " - " #
-                                            AUS.ToTime().Format("%X").Substr(0,5));}
-    if(DEBUG)  {WriteLine("---Schaltlisteneintrag für Ressource " # AktSRName # "(" # AktSR # ") " # strTemp # EIN.ToTime().Format("%X").Substr(0,5) # " - " #
-                                            AUS.ToTime().Format("%X").Substr(0,5));}
+    if(log) {logObj.State(AktSRName # "(" # AktSR # ") Termin: " # EIN.ToTime().Format("%d.%m.%Y %H:%M") # " - " #
+                                            AUS.ToTime().Format("%d.%m.%Y %H:%M"));}
+    if(DEBUG)  {WriteLine(AktSRName # "(" # AktSR # ") Termin: " # EIN.ToTime().Format("%d.%m.%Y %H:%M") # " - " #
+                                            AUS.ToTime().Format("%d.%m.%Y %H:%M"));}
   }
 
   if (!bGefunden){
@@ -331,12 +336,12 @@ foreach(TLEintrag,TerminListe){
         if (HSFlag=="H"){
           strTemp = "Heizen";
         }elseif (HSFlag=="HS"){
-          strTemp = "Heizen / Schalten";
+          strTemp = "Heizen+Schalten";
         }
 
         !// Log Eintrag für Eintrag erzeugen, der in Schaltung ist. Diese Daten verändern sich nicht mehr
-        if(log){logObj.State(RaumLogName # " - " # strTemp # " - " # EIN.ToTime().Format("%X").Substr(0,5) # " / " # AUS.ToTime().Format("%X").Substr(0,5)); };
-        if(DEBUG) {WriteLine(RaumLogName # " - " # strTemp # " - " # EIN.ToTime().Format("%X").Substr(0,5) # " / " # AUS.ToTime().Format("%X").Substr(0,5)); };
+        if(log){logObj.State(RaumLogName # " " # strTemp # ": " # EIN.ToTime().Format("%d.%m.%Y %H:%M") # " - " # AUS.ToTime().Format("%d.%m.%Y %H:%M")); };
+        if(DEBUG) {WriteLine(RaumLogName # " " # strTemp # ": " # EIN.ToTime().Format("%d.%m.%Y %H:%M") # " - " # AUS.ToTime().Format("%d.%m.%Y %H:%M")); };
 
         !// Übername der Daten in die HK2VLZListe
         if(DEBUG) {WriteLine(RVN # " Schaltlisteneintrag befindet sich im Heiz-/Schaltzustand und wird übernommen!");}
@@ -356,7 +361,7 @@ foreach(TLEintrag,TerminListe){
 
     !// Dieser Termin ist noch nicht in der Schaltliste oder er ist nicht in der Heizphase,
     !// wir berechnen nun die Schaltzeiten neu.
-    if(log){logObj.State(AktSRName # " Raumvariable: " # RVN # "=" # RVI);}
+    if(DEBUG){WriteLine(AktSRName # " Raumvariable: " # RVN # "=" # RVI);}
 
     !// Schaltverzögerung berechnen
     integer offsetRaumAn=0;
@@ -635,7 +640,7 @@ foreach(TLEintrag,TerminListe){
         !// Merke Dir die länsgte Vorlaufzeit-Anzeige (Wert ist negativ in Sekunden)
         maxVorlauf = maxVorlauf.Max(0-((offsetRaumAn + offsetTempAn)/60)).ToInteger();
 
-        string logText = RaumLogName # " - Heizen - AT " # AT.ToString(1) # "°C / GT " # GT.ToString(1) # "°C / IST " # ISTTemperatur.ToString(1) # "°C / ZIEL " # RTemp.ToString(1) # "°C" # HUMText # " - " # EIN.ToTime().Format("%X").Substr(0,5) # " ";
+        string logText = RaumLogName # " Heizen: AT " # AT.ToString(1) # "°C / GT " # GT.ToString(1) # "°C / IST " # ISTTemperatur.ToString(1) # "°C / ZIEL " # RTemp.ToString(1) # "°C" # HUMText # " - " # EIN.ToTime().Format("%X").Substr(0,5) # " ";
         if (offsetRaumAn>0){ logText=logText#"+"; }elseif(offsetRaumAn==0){ logText=logText#"-"; }
         logText = logText # (offsetRaumAn/60).ToInteger() #"min ";
         if (offsetTempAn==0){ logText=logText#" - "; }
@@ -658,14 +663,14 @@ foreach(TLEintrag,TerminListe){
         maxVorlauf = maxVorlauf.Max(0-(offsetRaumAn/60)).ToInteger();
 
         !// Reale Schaltzeiten berechnen
-        string logText = RaumLogName # strTemp #EIN.ToTime().Format("%X").Substr(0,5) # " ";
+        string logText = RaumLogName # strTemp #EIN.ToTime().Format("%d.%m.%Y %H:%M") # " ";
         if (offsetRaumAn>0){ logText=logText#"+"; }elseif(offsetRaumAn==0){ logText=logText#"-"; }
         logText = logText # (offsetRaumAn/60).ToInteger() #"min = ";
         EIN = EIN + offsetRaumAn;
-        logText = logText # EIN.ToTime().Format("%X").Substr(0,5) # " / " # AUS.ToTime().Format("%X").Substr(0,5) # " ";
+        logText = logText # EIN.ToTime().Format("%d.%m.%Y %H:%M") # " / " # AUS.ToTime().Format("%d.%m.%Y %H:%M") # " ";
         if (offsetRaumAus>0){ logText=logText#"+"; }elseif(offsetRaumAus==0){ logText=logText#"-"; }
         AUS = AUS + offsetRaumAus;
-        logText = logText # (offsetRaumAus/60).ToInteger() # "min = " # AUS.ToTime().Format("%X").Substr(0,5);
+        logText = logText # (offsetRaumAus/60).ToInteger() # "min = " # AUS.ToTime().Format("%d.%m.%Y %H:%M");
         HK2VLZListe = HK2VLZListe # RVN # ";" # ((EIN_Org.ToTime().ToInteger()-EIN)/60) # ";" # EIN.ToTime() # ";" # EIN_Org # ";" # AUS.ToTime() # ";" # ((AUS_Org.ToTime().ToInteger()-AUS)/60) # "~";
 
         !// Jetzt die Logzeile ausgeben
@@ -686,8 +691,8 @@ foreach(TLEintrag,TerminListe){
         }
 
         !// Log Eintrag für Eintrag erzeugen.
-        if(log){logObj.State(RaumLogName # " - Sonderfunktion - " # strTemp # " - " # EIN.ToTime().Format("%X").Substr(0,5) # " / " # AUS.ToTime().Format("%X").Substr(0,5)); };
-        if(DEBUG) {WriteLine(RaumLogName # " - Sonderfunktion - " # strTemp # " - " # EIN.ToTime().Format("%X").Substr(0,5) # " / " # AUS.ToTime().Format("%X").Substr(0,5)); };
+        if(log){logObj.State(RaumLogName # " - Sonderfunktion - " # strTemp # " - " # EIN.ToTime().Format("%d.%m.%Y %H:%M") # " / " # AUS.ToTime().Format("%d.%m.%Y %H:%M")); };
+        if(DEBUG) {WriteLine(RaumLogName # " - Sonderfunktion - " # strTemp # " - " # EIN.ToTime().Format("%d.%m.%Y %H:%M") # " / " # AUS.ToTime().Format("%d.%m.%Y %H:%M")); };
     }
 
     !// Verhindern dass Ausschaltpunkt vor Einschaltpunkt liegt

@@ -1,6 +1,6 @@
 !// Skript 1 um die Termine aus ChurchTools auszulesen (API)
 !//================================================================================================
-!// Stand:    07.12.2026
+!// Stand:    21.12.2026
 !// Autoren:  Lukas Helduser    (Youtube: https://www.youtube.com/LukasvandeHaag)
 !//           Martin Richter    (heizkalender@m-ri.de) http://blog.m-ri.de/
 !// Projekt:  Helmut Diedrichs  (helmut@diedrichs.de) https://diedrichs.de
@@ -15,8 +15,13 @@
 !// Skript sollte alle 30min laufen
 !//
 
+!// TT:  2026-12-21 Terminzeiten im Log mit Datum ausgeben; unveränderte Schaltliste nur bei DEBUG melden.
+!//                 Raummeldungen als "Raum Betriebsart: Beginn - Ende; Parameter: Wert" formatieren.
+!//                 HS-Anzeigetexte einheitlich als "Heizen+Schalten" ausgeben.
+!//                 Geänderte Schaltliste im Log nur kurz bestätigen, vollständigen Inhalt nur bei DEBUG ausgeben.
+!//                 Parameter 0 im Log als Normaltemperatur bezeichnen, gespeicherte Schaltlistendaten unverändert lassen.
 !// MRi: 2026-12-07 Logging-Vergleich klammern und Reststrings beim Einlesen direkt übernehmen.
-!// MRi: 2026-12-05 Alarmvariable in HK-Alarm-Termineinlesen umbenennen 
+!// MRi: 2026-12-05 Alarmvariable in HK-Alarm-Termineinlesen umbenennen
 !// MRi: 2026-12-04 Alarmvariablen eingeführt
 !// TT:  2026-12-04 Alarmvariable für das Termineinlesen in HK1-Alarm-Termineinlesen umbenennen.
 !// TT:  2026-12-03 Alarm direkt nach Log und DEBUG im bestehenden Fehlerzweig setzen, doppelte Präfixprüfung entfernen.
@@ -394,25 +399,25 @@ if (stdout.Contains("\"meta\":{\"count\":0}")){
               cap = toadd.StrValueByIndex(";",3).ToFloat().ToString(1);
             }
           }
+            if (toadd.StrValueByIndex(";",3).ToFloat()==0){ cap = "Normaltemperatur"; }
             !// Klartext erzeugen
             strTemp = SchaltenHeizen;
             if (SchaltenHeizen=="H")  { strTemp = "Heizen"; }
             if (SchaltenHeizen=="S")  { strTemp = "Schalten"; }
-            if (SchaltenHeizen=="HS") { strTemp = "Heizen/Schalten"; }
+            if (SchaltenHeizen=="HS") { strTemp = "Heizen+Schalten"; }
             if (SchaltenHeizen=="V")  { strTemp = "Variable"; }
-            logObj.State("Raum: " # RaumName # "("+toadd.StrValueByIndex(";",0)+") - " #
-                       toadd.StrValueByIndex(";",1).ToTime().Format("%X") # " / " #
-                       toadd.StrValueByIndex(";",2).ToTime().Format("%X") #
-                       " Parameter: " # cap # " " #
-                       strTemp);
+            logObj.State(RaumName # "(" # toadd.StrValueByIndex(";",0) # ") " # strTemp # ": " #
+                       toadd.StrValueByIndex(";",1).ToTime().Format("%d.%m.%Y %H:%M") # " - " #
+                       toadd.StrValueByIndex(";",2).ToTime().Format("%d.%m.%Y %H:%M") #
+                       "; Parameter: " # cap);
         }
       }else{
         !// Wir haben den Sonderbefehl NH/NS
         if (log){
           logObj.State("Raum: " # RaumName # "("+toadd.StrValueByIndex(";",0)+") - " #
-                       toadd.StrValueByIndex(";",1).ToTime().Format("%X") # " / " #
-                       toadd.StrValueByIndex(";",2).ToTime().Format("%X") #
-                       " Nicht Heizen/Schalten (#NH#/#NS#)");
+                       toadd.StrValueByIndex(";",1).ToTime().Format("%d.%m.%Y %H:%M") # " / " #
+                       toadd.StrValueByIndex(";",2).ToTime().Format("%d.%m.%Y %H:%M") #
+                       " Nicht Heizen+Schalten (#NH#/#NS#)");
         }
       }
 	  }
@@ -428,12 +433,12 @@ if(DEBUG){
 if (dom.GetObject(vrp#"HK1-Schaltliste").State()!=SLT){
   dom.GetObject(vrp#"HK1-Schaltliste").State(SLT);
   if (SLT==""){
-    if (log){ logObj.State("Neue Schaltliste: Keine Termine"); }
+    if (log){ logObj.State("Schaltliste geleert: Keine Termine"); }
   }else{
-    if (log){ logObj.State("Neue Schaltliste: "+SLT); }
+    if (log){ logObj.State("Schaltliste aktualisiert"); }
   }
 } else {
-  if (log){ logObj.State("Schaltliste unverändert"); }
+  if (DEBUG){ WriteLine("Schaltliste unverändert"); }
 }
 
 !//------------------------------------------------------------------------------------------------

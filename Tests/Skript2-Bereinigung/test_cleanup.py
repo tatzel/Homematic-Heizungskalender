@@ -37,6 +37,54 @@ class CleanupTests(unittest.TestCase):
         for declaration in ("string AktAktor;", "object objAktor;", "object objDP;"):
             self.assertIn(declaration, code)
 
+    def test_room_configuration_only_in_debug_output(self):
+        lines = [line.strip() for line in self.source.splitlines()
+                 if '" Raumvariable: "' in line]
+        self.assertEqual(lines, [
+            'if(DEBUG){WriteLine(AktSRName # " Raumvariable: " # RVN # "=" # RVI);}'
+        ])
+
+    def test_log_times_include_date(self):
+        start = self.source.index('string logText = RaumLogName # " Heizen: AT "')
+        end = self.source.index('!// Jetzt die Logzeile ausgeben', start)
+        detailed_heating = self.source[start:end]
+        self.assertEqual(detailed_heating.count('.Format("%X").Substr(0,5)'), 4)
+        self.assertNotIn('.Format("%d.%m.%Y %H:%M")', detailed_heating)
+        other_output = self.source[:start] + self.source[end:]
+        self.assertNotIn('.Format("%X").Substr(0,5)', other_output)
+        for variable in ('EIN', 'AUS'):
+            formats = re.findall(variable + r'\.ToTime\(\)\.Format\("([^"]+)"\)',
+                                 other_output)
+            self.assertTrue(formats)
+            self.assertEqual(set(formats), {'%d.%m.%Y %H:%M'})
+
+    def test_heating_calculation_prefix(self):
+        self.assertIn('string logText = RaumLogName # " Heizen: AT "', self.source)
+        self.assertNotIn('" - Heizen - AT "', self.source)
+
+    def test_hs_label_matches_addon(self):
+        self.assertIn('strTemp = "Heizen+Schalten";', self.source)
+        self.assertNotIn('Heizen / Schalten', self.source)
+        self.assertNotIn('Heizen/Schalten', self.source)
+
+    def test_carried_over_times_prefix(self):
+        start = self.source.index('if ((EIN<NOW) && (SDFlag>=0)){')
+        end = self.source.index('continue;', start)
+        block = self.source[start:end]
+        prefix = 'RaumLogName # " " # strTemp # ": " # EIN.ToTime()'
+        self.assertEqual(block.count(prefix), 2)
+        self.assertNotIn('RaumLogName # " - " # strTemp # " - "', block)
+        self.assertEqual(block.count('# " - " # AUS.ToTime()'), 2)
+
+    def test_original_appointment_prefix(self):
+        start = self.source.index('string strTemp = "Heizen: ";')
+        end = self.source.index('if (!bGefunden)', start)
+        block = self.source[start:end]
+        self.assertEqual(block.count('") Termin: "'), 4)
+        self.assertEqual(block.count('"; Parameter: " # cap'), 2)
+        self.assertNotIn('---Schaltlisteneintrag für Ressource', block)
+        self.assertNotIn('# " / " #', block)
+
     def test_actual_missing_resource_block(self):
         self.assertIsNotNone(missing_resource_block(self.source))
 

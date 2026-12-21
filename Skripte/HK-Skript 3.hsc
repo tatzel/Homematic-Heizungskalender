@@ -1,6 +1,6 @@
 !// Skript 3 für das Schalten der Heizgruppen
 !//================================================================================================
-!// Stand:    08.12.2026
+!// Stand:    21.12.2026
 !// Autoren:  Lukas Helduser    (Youtube: https://www.youtube.com/LukasvandeHaag)
 !//           Martin Richter    (heizkalender@m-ri.de) http://blog.m-ri.de/
 !// Projekt:  Helmut Diedrichs  (helmut@diedrichs.de) https://diedrichs.de
@@ -14,6 +14,11 @@
 !//
 !// Skript sollte alle 5min laufen
 !//
+!// TT:  2026-12-21 Raumkonfiguration nur bei DEBUG ausgeben; Schaltzeiten mit Datum protokollieren, um Termine verschiedener Tage zu unterscheiden.
+!//                 Normales Ausschalten mit Raum und Schaltziel protokollieren; VARIABLE in Parameteranzeigen als Systemvariable ausgeben.
+!//                 Schaltzustände ohne Ausrufezeichen ausgeben.
+!//                 Statusmeldungen als "Raum Betriebsart: Beginn - Ende; Aktueller Schaltzustand: Status" formatieren.
+!//                 HS-Anzeigetexte einheitlich als "Heizen+Schalten" ausgeben.
 !// TT:  2026-12-08 HS-Frostbedarf direkt mit vorhandenen Raumvariablen prüfen, gemischte Schaltvariablen und Kalenderbedarf erhalten; Dauer-AUS bei Frostbedarf ohne AUS/EIN-Zyklus behandeln.
 !// MRi: 2026-12-07 Vergleich für die Logging-Einstellung explizit klammern.
 !// MRi: 2026-12-07 H, HS und S erkennen Systemvariablen in gemischten Aktorenlisten. Modus V entfällt.
@@ -224,7 +229,7 @@ foreach(SLEintrag,SListe.Split("#")){
   string RVI = objRVN.State();
   if(DEBUG){WriteLine("RVI=" # RVI);}
 
-  if(log){logObj.State(RaumLogName # " Raumvariable: " # RVN # "=" # RVI);}
+  if(DEBUG){WriteLine(RaumLogName # " Raumvariable: " # RVN # "=" # RVI);}
 
   !// Raum Parameter bestimmen
   !// Aktoren, Heizen oder Schalten oder beides
@@ -272,7 +277,7 @@ foreach(SLEintrag,SListe.Split("#")){
     if (HSFlag=="H"){
       strTemp1 = "Heizen";
     }elseif (HSFlag=="HS"){
-      strTemp1 = "Heizen / Schalten";
+      strTemp1 = "Heizen+Schalten";
     }
   }
 
@@ -281,18 +286,18 @@ foreach(SLEintrag,SListe.Split("#")){
   string strTemp2 = "";
   integer aktuellerSchaltZustand = RVI.StrValueByIndex(";",0).ToInteger();
   if(aktuellerSchaltZustand==0){
-    strTemp2 = "AUS!";
+    strTemp2 = "AUS";
   }elseif (aktuellerSchaltZustand==1){
-    strTemp2 = "EIN!";
+    strTemp2 = "EIN";
   }elseif(aktuellerSchaltZustand==2){
-    strTemp2 = "Dauer-AUS!";
+    strTemp2 = "Dauer-AUS";
   }elseif (aktuellerSchaltZustand==3){
-    strTemp2 = "Dauer-EIN!";
+    strTemp2 = "Dauer-EIN";
   }
 
   !// Log schreiben für diesen Raum
-  if(log) {logObj.State(RaumLogName # " - " # strTemp1 # " - " # EIN.ToTime().Format("%X").Substr(0,5) # " / " # AUS.ToTime().Format("%X").Substr(0,5) # " - Aktueller Schaltzustand: " # strTemp2);}
-  if(DEBUG)  {WriteLine(RaumLogName # " - " # strTemp1 # " - " # EIN.ToTime().Format("%X").Substr(0,5) # " / " # AUS.ToTime().Format("%X").Substr(0,5) # " - Aktueller Schaltzustand: " # strTemp2);}
+  if(log) {logObj.State(RaumLogName # " " # strTemp1 # ": " # EIN.ToTime().Format("%d.%m.%Y %H:%M") # " - " # AUS.ToTime().Format("%d.%m.%Y %H:%M") # "; Aktueller Schaltzustand: " # strTemp2);}
+  if(DEBUG)  {WriteLine(RaumLogName # " " # strTemp1 # ": " # EIN.ToTime().Format("%d.%m.%Y %H:%M") # " - " # AUS.ToTime().Format("%d.%m.%Y %H:%M") # "; Aktueller Schaltzustand: " # strTemp2);}
 
 
   !// Verhindern dass Ausschaltpunkt vor Einschaltpunkt liegt
@@ -346,24 +351,24 @@ foreach(SLEintrag,SListe.Split("#")){
               !// HEIZEN
               real rVal = GT;
               if (SDFlag==-1){
-                logText = AktAktor # " - Dauerhaft ausschalten auf Temp.: " # GT.ToString(1) # " Parameter: " # AktParam;
+                logText = AktAktor # " - Dauerhaft ausschalten auf Temp.: " # GT.ToString(1) # " Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable");
               }elseif (SDFlag==-2){
                 rVal = RTemp;
-                logText = AktAktor # " - Dauerhaft einschalten auf Temp.: " # RTemp.ToString(1) # " Parameter: " # AktParam;
+                logText = AktAktor # " - Dauerhaft einschalten auf Temp.: " # RTemp.ToString(1) # " Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable");
               }else{
-                logText = AktAktor # " - Rückstellung aus dauerhafter Schaltung Ein/Aus auf Grundtemperatur: " # GT.ToString(1) # " Parameter: " # AktParam;
+                logText = AktAktor # " - Rückstellung aus dauerhafter Schaltung Ein/Aus auf Grundtemperatur: " # GT.ToString(1) # " Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable");
               }
               objDP.State(rVal);
             }else{
               !// SCHALTEN / VARIABLE
               real iVal = 0;
               if (SDFlag==-1){
-                logText = AktAktor # " - Rückstellung aus dauerhafter Schaltung auf AUS. Parameter:" # AktParam;
+                logText = AktAktor # " - Rückstellung aus dauerhafter Schaltung auf AUS. Parameter:" # AktParam.Replace("VARIABLE", "Systemvariable");
               }elseif (SDFlag==-2){
                 iVal = 1;
-                logText = AktAktor # " - Dauerhaft einschalten. Parameter:" # AktParam;
+                logText = AktAktor # " - Dauerhaft einschalten. Parameter:" # AktParam.Replace("VARIABLE", "Systemvariable");
               }else{
-                logText = AktAktor # " - Dauerhaft ausschalten. Parameter:" # AktParam;
+                logText = AktAktor # " - Dauerhaft ausschalten. Parameter:" # AktParam.Replace("VARIABLE", "Systemvariable");
               }
               objDP.State(iVal);
             }
@@ -447,21 +452,21 @@ foreach(SLEintrag,SListe.Split("#")){
                   real istTemperatur = objDP.State();
                   if(istTemperatur==RTemp){
                     objDP.State(GT);
-                    if(log) {logObj.State(RaumLogName # " " # AktAktor # " Ausschalten (mit Funktion Reglervorrang) - Ist: " # istTemperatur.ToString(1) # " Neu: " # GT.ToString(1) #" Parameter: " # AktParam);}
-                    if(DEBUG)  {WriteLine(RaumLogName # " " # AktAktor # " Ausschalten (mit Funktion Reglervorrang) - Ist: " # istTemperatur.ToString(1) # " Neu: " # GT.ToString(1) #" Parameter: " # AktParam);}
+                    if(log) {logObj.State(RaumLogName # " " # AktAktor # " Ausschalten (mit Funktion Reglervorrang) - Ist: " # istTemperatur.ToString(1) # " Neu: " # GT.ToString(1) #" Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
+                    if(DEBUG)  {WriteLine(RaumLogName # " " # AktAktor # " Ausschalten (mit Funktion Reglervorrang) - Ist: " # istTemperatur.ToString(1) # " Neu: " # GT.ToString(1) #" Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
                   }else{
                     if(log){logObj.State(RaumLogName # " " # AktAktor # " Reglervorrang bei AUS - Regler händisch verstellt auf Temp.: " # istTemperatur.ToString(1));}
                   }
                 }else{
                   objDP.State(GT);
-                  if(log) {logObj.State(RaumLogName # " " # AktAktor # " Ausschalten (ohne Funktion Reglervorrang) auf Temp.: " # GT.ToString(1) # " Parameter: " # AktParam);}
-                  if(DEBUG)  {WriteLine(RaumLogName # " " # AktAktor # " Ausschalten (ohne Funktion Reglervorrang) auf Temp.: " # GT.ToString(1) # " Parameter: " # AktParam);}
+                  if(log) {logObj.State(RaumLogName # " " # AktAktor # " Ausschalten (ohne Funktion Reglervorrang) auf Temp.: " # GT.ToString(1) # " Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
+                  if(DEBUG)  {WriteLine(RaumLogName # " " # AktAktor # " Ausschalten (ohne Funktion Reglervorrang) auf Temp.: " # GT.ToString(1) # " Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
                 }
               }else{
                 !// SCHALTEN / VARIABLE
                 objDP.State(0);
-                if(log) {logObj.State(RaumLogName # " " # AktAktor # " Ausschalten. Parameter: " # AktParam);}
-                if(DEBUG)  {WriteLine(RaumLogName # " " # AktAktor # " Ausschalten. Parameter: " # AktParam);}
+                if(log) {logObj.State(RaumLogName # " Ausschalten: " # AktAktor # "; Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
+                if(DEBUG)  {WriteLine(RaumLogName # " Ausschalten: " # AktAktor # "; Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
               }
             }else{
               if(log){logObj.State(RaumLogName # " Datenpunkt " # AktParam # " nicht vorhanden!");}
@@ -511,22 +516,22 @@ foreach(SLEintrag,SListe.Split("#")){
                   real istTemperatur = objDP.State();
                   if(istTemperatur==GT){
                     objDP.State(RTemp);
-                    if(log) {logObj.State(AktAktor # " - Einschalten (mit Funktion Reglervorrang) - Ist: " # istTemperatur.ToString(1) # " Neu: " # RTemp.ToString(1) #" Parameter: " # AktParam);}
-                    if(DEBUG)  {WriteLine(AktAktor # " - Einschalten (mit Funktion Reglervorrang) - Ist: " # istTemperatur.ToString(1) # " Neu: " # RTemp.ToString(1) #" Parameter: " # AktParam);}
+                    if(log) {logObj.State(AktAktor # " - Einschalten (mit Funktion Reglervorrang) - Ist: " # istTemperatur.ToString(1) # " Neu: " # RTemp.ToString(1) #" Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
+                    if(DEBUG)  {WriteLine(AktAktor # " - Einschalten (mit Funktion Reglervorrang) - Ist: " # istTemperatur.ToString(1) # " Neu: " # RTemp.ToString(1) #" Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
                   }else{
                     if(log){logObj.State(AktAktor # " - Reglervorrang bei EIN (Regeler händisch verstellt auf Temp.: " # istTemperatur.ToString(1));}
                     if(DEBUG) {WriteLine(AktAktor # " - Reglervorrang bei EIN (Regeler händisch verstellt auf Temp.: " # istTemperatur.ToString(1));}
                   }
                 }else{
                   objDP.State(RTemp);
-                  if(log) {logObj.State(AktAktor # " - Einschalten (ohne Funktion Reglervorrang) auf Temp.: " # RTemp.ToString(1) # " Parameter: " # AktParam);}
-                  if(DEBUG)  {WriteLine(AktAktor # " - Einschalten (ohne Funktion Reglervorrang) auf Temp.: " # RTemp.ToString(1) # " Parameter: " # AktParam);}
+                  if(log) {logObj.State(AktAktor # " - Einschalten (ohne Funktion Reglervorrang) auf Temp.: " # RTemp.ToString(1) # " Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
+                  if(DEBUG)  {WriteLine(AktAktor # " - Einschalten (ohne Funktion Reglervorrang) auf Temp.: " # RTemp.ToString(1) # " Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
                 }
               }else{
                 !// SCHALTEN / VARIABLE
                 objDP.State(1);
-                if(log) {logObj.State(AktAktor # " - Einschalten. Parameter:" # AktParam);}
-                if(DEBUG)  {WriteLine(AktAktor # " - Einschalten. Parameter:" # AktParam);}
+                if(log) {logObj.State(AktAktor # " - Einschalten. Parameter:" # AktParam.Replace("VARIABLE", "Systemvariable"));}
+                if(DEBUG)  {WriteLine(AktAktor # " - Einschalten. Parameter:" # AktParam.Replace("VARIABLE", "Systemvariable"));}
               }
             }else{
               if(log){logObj.State("Datenpunkt " # AktParam # " nicht vorhanden!");}
@@ -690,10 +695,10 @@ if((Flag_Hand_Grundtemp!=false) && (NOW.ToTime().Format("%H%M")>="0057") && (NOW
                 objDP.State(RTemp);
                 if(log){logObj.State(RaumLogName # ": " # AktAktor # " Nachtschaltung setzen für \"" #
                         ("Aus;Ein;Dauer-Aus;Dauer-Ein").StrValueByIndex(";",aktuellerSchaltZustand) #
-                        "\" - Ist: " # istTemperatur.ToString(1) # " Soll: " # RTemp.ToString(1) # " Parameter: " # AktParam);}
+                        "\" - Ist: " # istTemperatur.ToString(1) # " Soll: " # RTemp.ToString(1) # " Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
                 if(DEBUG) {WriteLine(RaumLogName # ": " # AktAktor # " Nachtschaltung setzen für \"" #
                         ("Aus;Ein;Dauer-Aus;Dauer-Ein").StrValueByIndex(";",aktuellerSchaltZustand) #
-                        "\" - Ist: " # istTemperatur.ToString(1) # " Soll: " # RTemp.ToString(1) # " Parameter: " # AktParam);}
+                        "\" - Ist: " # istTemperatur.ToString(1) # " Soll: " # RTemp.ToString(1) # " Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
               }
             }else{
               !// SCHALTEN / VARIABLE
@@ -706,10 +711,10 @@ if((Flag_Hand_Grundtemp!=false) && (NOW.ToTime().Format("%H%M")>="0057") && (NOW
                 objDP.State(sollZustand);
                 if(log){logObj.State(RaumLogName # ": " # AktAktor # " Nachtschaltung setzen für \"" #
                         ("Aus;Ein;Dauer-Aus;Dauer-Ein").StrValueByIndex(";",aktuellerSchaltZustand) #
-                        "\" - Ist: " # ("aus;ein").StrValueByIndex(";",istZustand.ToInteger()) # " Soll: " # ("aus;ein").StrValueByIndex(";",sollZustand) # ". Parameter: " # AktParam);}
+                        "\" - Ist: " # ("aus;ein").StrValueByIndex(";",istZustand.ToInteger()) # " Soll: " # ("aus;ein").StrValueByIndex(";",sollZustand) # ". Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
                 if(DEBUG) {WriteLine(RaumLogName # ": " # AktAktor # " Nachtschaltung setzen für \"" #
                         ("Aus;Ein;Dauer-Aus;Dauer-Ein").StrValueByIndex(";",aktuellerSchaltZustand) #
-                        "\" - Ist: " # ("aus;ein").StrValueByIndex(";",istZustand.ToInteger()) # " Soll: " # ("aus;ein").StrValueByIndex(";",sollZustand) # ". Parameter: " # AktParam);}
+                        "\" - Ist: " # ("aus;ein").StrValueByIndex(";",istZustand.ToInteger()) # " Soll: " # ("aus;ein").StrValueByIndex(";",sollZustand) # ". Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
               }else{
                 if(log){logObj.State(RaumLogName # ": " # AktAktor # " Nachtschaltung bereits korrekt: Zustand=" # ("aus;ein").StrValueByIndex(";",istZustand.ToInteger()));}
                 if(DEBUG) {WriteLine(RaumLogName # ": " # AktAktor # " Nachtschaltung bereits korrekt: Zustand=" # ("aus;ein").StrValueByIndex(";",istZustand.ToInteger()));}
@@ -801,16 +806,16 @@ foreach(RaumEintrag,RaumAktorenListe){
             !// HEIZEN
             real istTemperatur = objDP.State();
             objDP.State(GT);
-            if(log){logObj.State("Kein Schaltlisten Eintrag vorhanden für " # RVN # "- Ist: " # istTemperatur.ToString(1) # " Neu: " # GT.ToString(1) #" Parameter: " # AktParam);}
-            if(DEBUG) {WriteLine("Kein Schaltlisten Eintrag vorhanden für " # RVN # "- Ist: " # istTemperatur.ToString(1) # " Neu: " # GT.ToString(1) #" Parameter: " # AktParam);}
+            if(log){logObj.State("Kein Schaltlisten Eintrag vorhanden für " # RVN # "- Ist: " # istTemperatur.ToString(1) # " Neu: " # GT.ToString(1) #" Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
+            if(DEBUG) {WriteLine("Kein Schaltlisten Eintrag vorhanden für " # RVN # "- Ist: " # istTemperatur.ToString(1) # " Neu: " # GT.ToString(1) #" Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
           }else{
             !// SCHALTEN / VARIABLE
             boolean istZustand = objDP.State()!=0;
             if (istZustand)
             {
               objDP.State(0);
-              if(log){logObj.State("Kein Schaltlisten Eintrag vorhanden für " # RVN # "! Schalter - " # AktAktor # " ausschalten. Parameter: " # AktParam);}
-              if(DEBUG) {WriteLine("Kein Schaltlisten Eintrag vorhanden für " # RVN # "! Schalter - " # AktAktor # " ausschalten. Parameter: " # AktParam);}
+              if(log){logObj.State("Kein Schaltlisten Eintrag vorhanden für " # RVN # "! Schalter - " # AktAktor # " ausschalten. Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
+              if(DEBUG) {WriteLine("Kein Schaltlisten Eintrag vorhanden für " # RVN # "! Schalter - " # AktAktor # " ausschalten. Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable"));}
             }
           }
         }else{

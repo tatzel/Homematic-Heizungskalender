@@ -24,6 +24,9 @@ class Text(str):
     def Contains(self, value):
         return value in self
 
+    def Replace(self, old, new):
+        return Text(self.replace(old, new))
+
     def Split(self, sep):
         return [Text(x) for x in self.split(sep)]
 
@@ -166,6 +169,16 @@ def run(mode, actors, missing=(), missing_dp=(), manual=False, value=12,
 
 
 class SchalterfolgTests(unittest.TestCase):
+    def test_readable_variable_parameter_and_switch_off_message(self):
+        self.assertEqual(Text("VARIABLE").Replace("VARIABLE", "Systemvariable"), "Systemvariable")
+        self.assertEqual(Text("STATE").Replace("VARIABLE", "Systemvariable"), "STATE")
+        lines = [line for line in SOURCE.splitlines()
+                 if 'RaumLogName # " Ausschalten: " # AktAktor' in line]
+        self.assertEqual(len(lines), 2)
+        for line in lines:
+            self.assertIn('# "; Parameter: " # AktParam.Replace("VARIABLE", "Systemvariable")', line)
+        self.assertIn('AktParam="VARIABLE";', SOURCE)
+
     def test_failure_logging(self):
         for mode, prefix, param in (("H", [], "SET_POINT_TEMPERATURE"),
                                     ("HS", ["Sensor"], "STATE")):

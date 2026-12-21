@@ -1,6 +1,6 @@
 !// Skript 1 um die Termine aus Google auszulesen
 !//================================================================================================
-!// Stand:    07.12.2026
+!// Stand:    21.12.2026
 !// Autoren:  Lukas Helduser    (Youtube: https://www.youtube.com/LukasvandeHaag)
 !//           Martin Richter    (heizkalender@m-ri.de) http://blog.m-ri.de/
 !// Projekt:  Helmut Diedrichs  (helmut@diedrichs.de) https://diedrichs.de
@@ -15,6 +15,7 @@
 !// Skript sollte alle 30min laufen
 !//
 
+!// TT:  2026-12-21 HS-Anzeigetexte einheitlich als "Heizen+Schalten" ausgeben.
 !// MRi: 2026-12-07 Logging-Vergleich klammern und Reststring beim Einlesen direkt übernehmen.
 !// MRi: 2026-12-05 Alarmvariable in HK-Alarm-Termineinlesen umbenennen 
 !// MRi: 2026-12-04 Alarmvariablen eingeführt
@@ -404,7 +405,7 @@ if (iPos<=0) {
             strTemp = SchaltenHeizen;
             if (SchaltenHeizen=="H")  { strTemp = "Heizen"; }
             if (SchaltenHeizen=="S")  { strTemp = "Schalten"; }
-            if (SchaltenHeizen=="HS") { strTemp = "Heizen/Schalten"; }
+            if (SchaltenHeizen=="HS") { strTemp = "Heizen+Schalten"; }
             if (SchaltenHeizen=="V")  { strTemp = "Variable"; }
             logObj.State("Raum: " # RaumName # "("+toadd.StrValueByIndex(";",0)+") - " #
                          toadd.StrValueByIndex(";",1).ToTime().Format("%X") # " / " #
@@ -418,7 +419,7 @@ if (iPos<=0) {
             logObj.State("Raum: " # RaumName # "("+toadd.StrValueByIndex(";",0)+") - " #
                          toadd.StrValueByIndex(";",1).ToTime().Format("%X") # " / " #
                          toadd.StrValueByIndex(";",2).ToTime().Format("%X") #
-                         " Nicht Heizen/Schalten (#NH#/#NS#)");
+                         " Nicht Heizen+Schalten (#NH#/#NS#)");
           }
         }
       }

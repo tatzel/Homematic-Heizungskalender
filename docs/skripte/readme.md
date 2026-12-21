@@ -214,6 +214,8 @@ abzustimmen; diese Änderung passt keine Installer-Dateien an.
 
 Es wird für den Betrieb des Heizkalenders eine der nachfolgenden Datenquellen (ChurchTools, ChurchDesk, iCal, Google-Kalender) benötigt. Das entsprechende Skript sollte ca. alle 30 min laufen um die Termine für die nächsten Heizzyklen zu bestimmen.
 
+Alle Skript-1-Varianten verwenden für die Betriebsart `HS` den Anzeigetext `Heizen+Schalten`, entsprechend der Addon-Anzeige.
+
 Alle diese Skripte bedienen die Variable `HK1-Schaltliste`. In dieser Variable werden aktuelle Termine eingetragen, die durch das Berechnungsskript 2 berücksichtigt werden sollen.
 
 Tritt beim Einlesen der Termine ein Fehler auf, setzen alle Skriptvarianten die Alarmvariable `HK-Alarm-Termineinlesen`. Bereits eingelesene Termine bleiben erhalten, sofern sie noch nicht abgelaufen sind. Der Heizkalender kann die Heizung für diese Termine weiterhin wie geplant schalten. Ein kurzfristiger Ausfall der Internetverbindung beeinträchtigt den Heizbetrieb daher nicht, solange die anstehenden Termine bereits eingelesen wurden.
@@ -242,6 +244,8 @@ Optional: `HK1-Vorlaufzeit`
 ### HK-Skript 1_ChurchTools.hsc
 
 Skript für den Zugriff auf die internen Kalender in ChurchTools über die ChurchTools-API auf die Kalender der Ressourcen.
+
+Die Terminzeiten der Raum-Einträge im `HK1-Log` enthalten Datum und Uhrzeit (`TT.MM.JJJJ HH:MM`). Normale Raummeldungen haben das Format `Raum Betriebsart: Beginn - Ende; Parameter: Wert`, beispielsweise `UG-Büro(22) Heizen+Schalten: 21.12.2026 08:00 - 21.12.2026 18:00; Parameter: Normaltemperatur`. Der gespeicherte Parameter `0` bezeichnet die Normaltemperatur aus der Raumkonfiguration und wird im Log als „Normaltemperatur“ angezeigt. „Schaltliste unverändert“ und der vollständige Schaltlisteninhalt werden nur bei aktiviertem `DEBUG` als Skriptausgabe ausgegeben. Nichtleere Änderungen werden im normalen Log mit „Schaltliste aktualisiert“ bestätigt; beim Wechsel auf eine leere Liste lautet die Meldung „Schaltliste geleert: Keine Termine“. Die Protokollierung der Systemvariable `HK1-Schaltliste` bleibt unverändert.
 
 Benötigte Variablen: `HK1-CT-Gemeindename`, `HK1-CT-Token`
 Sowie die Variablen: `HK1-R-Liste`, `HK2-HKG-Liste`, `HK1-Schaltliste`, `HK1-Log`, `HK1-Logging`
@@ -308,6 +312,8 @@ Sowie weitere Raum-Variablen `HKG-Raum-*`
 
 Ist die Ressourcen-ID eines Schaltlisteneintrags nicht in `HK1-R-Liste` enthalten, wird dieser Eintrag nach einer Meldung bei aktiviertem Logging beziehungsweise DEBUG übersprungen. Das Skript wird dadurch nicht vollständig abgebrochen. Im Modus `S` gelten die festen Raumverschiebungen aus den Feldern 4 und 5 weiterhin; nur die Heizkurvenberechnung und die globalen Heiz-Offsets werden nicht angewendet.
 
+Die vollständige Raumkonfiguration (`Raumvariable: ...`) wird nur bei aktiviertem `DEBUG` als Skriptausgabe ausgegeben, nicht im normalen `HK2-Log`. Separate Termin- und Schaltzeitmeldungen enthalten im Log und in der Debug-Ausgabe jeweils Datum und Uhrzeit (`TT.MM.JJJJ HH:MM`). Originaltermine werden als `Raum Termin: Beginn - Ende; Parameter: Wert` ausgegeben; bei reinem Schalten entfällt der Parameter. Die Raumliste bleibt unverändert. Bereits begonnene Heizphasen werden mit ihren bisherigen Schaltzeiten übernommen und als `Raum Betriebsart: Beginn - Ende` ausgegeben, beispielsweise `UG-Büro(22) Heizen+Schalten: 21.12.2026 06:24 - 21.12.2026 17:30`. Die ausführlichen Heizberechnungsdetails erscheinen nur bei einer Neuberechnung und beginnen mit `Raum Heizen:`, beispielsweise `EG-Foyer(10) Heizen: AT ...`. Diese Berechnungszeile verwendet für bessere Lesbarkeit nur Uhrzeiten (`HH:MM`), ohne Datum. Alle übrigen Logmeldungen bleiben erhalten.
+
 Lokale Bereinigungsprüfungen: `python3 Tests/Skript2-Bereinigung/test_cleanup.py`. Die engen Quelltextprüfungen sichern die Ressourcenzuordnungsmeldung und die beibehaltenen Berechnungszweige ab; sie sind kein HSC-Interpreter oder CCU-Laufzeitnachweis.
 
 ## HK-Skript 3.hsc
@@ -318,6 +324,13 @@ Temperatur-Sondervorgaben aus `HK2-Schaltliste` werden mit Nachkommastellen übe
 
 Benötigte Variablen: `HK2-Schaltliste`, `HK2-Grundtemperatur`, `HK2-HKG-Liste`, `HK2-Hand-Grundtemp`, `HK2-Hand-Temp`, `HK3-Log`, `HK3-Logging`.
 Sowie weitere Raum-Variablen `HKG-Raum-*`
+
+Die vollständige Raumkonfiguration (`Raumvariable: ...`) wird nur bei aktiviertem `DEBUG` als Skriptausgabe ausgegeben, nicht im normalen `HK3-Log`. Die Meldungen mit Schaltzeiten und aktuellem Schaltzustand bleiben im normalen Log erhalten; Ein- und Ausschaltzeit enthalten jeweils Datum und Uhrzeit (`TT.MM.JJJJ HH:MM`), damit Termine verschiedener Tage unterscheidbar sind. Das Format lautet `Raum Betriebsart: Beginn - Ende; Aktueller Schaltzustand: Status`, beispielsweise `UG-Büro Heizen+Schalten: 21.12.2026 06:24 - 21.12.2026 17:30; Aktueller Schaltzustand: EIN`.
+
+Bei Parameterausgaben wird die interne Kennzeichnung `VARIABLE` als
+`Systemvariable` angezeigt. Die normale Ausschaltmeldung lautet beispielsweise
+`Raum Ausschalten: Schaltvariable; Parameter: Systemvariable`.
+Technische Kennzeichnungen und Schaltbefehle bleiben unverändert.
 
 Optional liest Skript 3 `HK4-Frostschutz`. Eine fehlende oder leere Liste
 erzeugt keinen zusätzlichen Heizbedarf. Gültige Anforderungen werden nur für

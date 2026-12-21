@@ -18,6 +18,10 @@ Diese Datei **ergänzt** die Changelog-Blöcke in den Datei-Headern (`!// MRi:` 
 - Frostschutz-Initialisierung: `HK4-Logging` bei Neuanlage wie `HK1-Logging` bis `HK3-Logging` protokollieren; vorhandene Einstellungen weiterhin erhalten.
 - Addon-Version von 0.14.2 auf 0.14.3 erhöht.
 - Addon: Syslog standardmäßig auf 25 Zeilen begrenzen und 25 als Auswahl im Zeilenfilter ergänzen.
+- Alle Skript-1-Varianten sowie Skript 2 und 3: HS in den Ausgaben einheitlich als `Heizen+Schalten` bezeichnen, entsprechend der Addon-Anzeige.
+- ChurchTools-Skript: Terminzeiten im Log um das Datum ergänzen; Raummeldungen als `Raum Betriebsart: Beginn - Ende; Parameter: Wert` formatieren und Parameter `0` als „Normaltemperatur“ anzeigen; „Schaltliste unverändert“ und vollständigen Schaltlisteninhalt nur bei `DEBUG` ausgeben; Änderungen im Log mit „Schaltliste aktualisiert“ beziehungsweise „Schaltliste geleert: Keine Termine“ bestätigen.
+- Skript 2: Vollständige Raumkonfiguration nur bei `DEBUG` ausgeben; separate Termin- und Schaltzeitmeldungen im Log und in der Debug-Ausgabe um das Datum ergänzen; Originaltermine als `Raum Termin: Beginn - Ende; Parameter: Wert` und übernommene Schaltzeiten als `Raum Betriebsart: Beginn - Ende` ausgeben; ausführliche Heizberechnungen mit dem Präfix `Raum Heizen:` und weiterhin nur Uhrzeiten ausgeben.
+- Skript 3: Vollständige Raumkonfiguration nur bei `DEBUG` ausgeben; Ein- und Ausschaltzeiten im Log und in der Debug-Ausgabe um das Datum ergänzen; Statusmeldungen als `Raum Betriebsart: Beginn - Ende; Aktueller Schaltzustand: Status` ausgeben; Schaltzustände ohne Ausrufezeichen anzeigen; normale Ausschaltmeldungen als `Raum Ausschalten: Schaltziel; Parameter: Wert` formatieren und `VARIABLE` in Parameterausgaben als `Systemvariable` anzeigen.
 - Protokollsicherung: Abschlussmeldung präzisiert und um den konfigurierten Sicherungspfad ergänzt, sowohl in der Skriptausgabe als auch im Syslog.
 
 ### Behoben
