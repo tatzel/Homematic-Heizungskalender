@@ -208,6 +208,12 @@ Das Skript liest die Version aus `Addon/src/VERSION` und legt das Archiv unter `
 
 Das Archiv enthält im Root `VERSION`, `update_script`, `heizkalender-addon.sha256` und die Verzeichnisse `heizkalender/` und `rc.d/`. Der Paketbau erstellt das Prüfsummenmanifest aus den tatsächlich archivierten regulären Dateien einschließlich VERSION, Installationsskript, Webdateien und rc.d-Skript. Das Manifest selbst wird nicht gehasht. Ein isoliertes Build-Verzeichnis verhindert erzeugte Dateien unter `Addon/src/`; macOS-Metadaten und `codemap.md` werden in allen Verzeichnisebenen ausgeschlossen. Die Codemaps gehören damit weder zum Archiv noch zum Prüfsummenmanifest. Für SHA256 wird `sha256sum` oder ersatzweise `shasum -a 256` verwendet.
 
+Die Release-Paketprüfung in `.github/scripts/release.py` verwendet denselben
+Codemap-Ausschluss für die erwarteten Nutzdateien. Fehlende Nutzdateien und
+zusätzliche Archivdateien, einschließlich versehentlich gepackter Codemaps,
+werden weiterhin abgelehnt. Lokale Prüfungen mit dem gebauten Addon und
+simulierten Installer-Dateien: `python3 .github/scripts/test_release.py`.
+
 **Ablauf bei Installation/Update durch die CCU:**
 
 1. Die Firmware entpackt das Archiv unter `/usr/local/tmp/`. OpenCCU prüft vor der Skriptausführung die obersten `*.sha256`-Dateien mit `sha256sum -sc` und bricht bei Fehlern ab. Die ursprüngliche CCU3-Installation erfolgt beim Herunterfahren im Chroot und bietet im dokumentierten Ablauf keine entsprechende automatische Prüfung. Unser `update_script` enthält bewusst keine zusätzliche Prüfsummenprüfung.

@@ -22,6 +22,7 @@ Diese Datei **ergänzt** die Changelog-Blöcke in den Datei-Headern (`!// MRi:` 
 
 ### Behoben
 
+- Release-Paketprüfung: `codemap.md` wie beim Addon-Paketbau aus der erwarteten Dateimenge ausschließen, damit korrekt gebaute Pakete nicht als unvollständig abgelehnt werden.
 - Addon-Paketbau: `codemap.md` auf allen Verzeichnisebenen aus Archiv und Prüfsummenmanifest ausschließen.
 
 ## [2026-12-15]

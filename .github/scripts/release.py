@@ -91,7 +91,8 @@ def check_addon(addon, version):
     expected = {"VERSION", "update_script"}
     for folder in ("rc.d", "heizkalender/www"):
         expected.update(p.relative_to(root).as_posix() for p in (root / folder).rglob("*")
-                        if p.is_file() and p.name != ".DS_Store" and not p.name.startswith("._"))
+                        if p.is_file() and p.name not in (".DS_Store", "codemap.md")
+                        and not p.name.startswith("._"))
     with tarfile.open(addon) as archive:
         files = [item.name for item in archive if not item.isdir()]
         if len(files) != len(expected) + 1 or set(files) != expected | {manifest}:

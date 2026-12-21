@@ -1,6 +1,7 @@
 """Paketierung ohne Compiler mit Testdateien und dem echten Add-on prüfen."""
 
 import os
+import io
 import shutil
 import tarfile
 import tempfile
@@ -15,7 +16,8 @@ import release
 class ReleaseTest(unittest.TestCase):
     def test_pakete_und_changelog(self):
         root = Path.cwd()
-        with tempfile.TemporaryDirectory() as work:
+        (root / "build").mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=root / "build") as work:
             try:
                 os.chdir(work)
                 self.pruefe_pakete(root)
@@ -78,6 +80,54 @@ class ReleaseTest(unittest.TestCase):
     def ausfuehrbar(info):
         info.mode = 0o755
         return info
+
+
+class AddonTest(unittest.TestCase):
+    def setUp(self):
+        root = Path.cwd()
+        (root / "build").mkdir(exist_ok=True)
+        work = tempfile.TemporaryDirectory(dir=root / "build")
+        self.addCleanup(work.cleanup)
+        self.addCleanup(os.chdir, root)
+        os.chdir(work.name)
+        shutil.copytree(root / "Addon/src", "Addon/src")
+        self.version = Path("Addon/src/VERSION").read_text().strip()
+        self.addon = Path("addon.tar.gz")
+        shutil.copyfile(root / f"Addon/build/heizkalender-addon-{self.version}.tar.gz", self.addon)
+        # Auch tiefere Quellkarten dürfen nicht zu erwarteten Nutzdateien werden.
+        for name in ("rc.d/codemap.md", "heizkalender/www/codemap.md",
+                     "heizkalender/www/test/verschachtelt/codemap.md"):
+            target = Path("Addon/src") / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("Testkarte\n")
+
+    def test_quellkarten_werden_ausgeschlossen(self):
+        release.check_addon(self.addon, self.version)
+
+    def pruefe_dateimenge(self, extra=None, missing=None):
+        modified = Path("modified.tar.gz")
+        with tarfile.open(self.addon) as source, tarfile.open(modified, "w:gz") as target:
+            for item in source:
+                if item.name != missing:
+                    target.addfile(item, source.extractfile(item) if item.isfile() else None)
+            if extra:
+                data = b"Zusatzdatei\n"
+                item = tarfile.TarInfo(extra)
+                item.size = len(data)
+                target.addfile(item, io.BytesIO(data))
+        with self.assertRaisesRegex(SystemExit, "Unerwartete oder fehlende Dateien"):
+            release.check_addon(modified, self.version)
+
+    def test_zusaetzliche_archivkarten_werden_abgelehnt(self):
+        for name in ("rc.d/codemap.md", "heizkalender/www/test/verschachtelt/codemap.md"):
+            with self.subTest(name=name):
+                self.pruefe_dateimenge(extra=name)
+
+    def test_fehlende_nutzdatei_wird_abgelehnt(self):
+        self.pruefe_dateimenge(missing="update_script")
+
+    def test_zusaetzliche_nutzdatei_wird_abgelehnt(self):
+        self.pruefe_dateimenge(extra="heizkalender/www/unerwartet.txt")
 
 
 if __name__ == "__main__":
