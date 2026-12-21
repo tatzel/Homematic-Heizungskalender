@@ -13,6 +13,10 @@ Diese Datei **ergänzt** die Changelog-Blöcke in den Datei-Headern (`!// MRi:` 
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- Protokollsicherung: Abschlussmeldung präzisiert und um den konfigurierten Sicherungspfad ergänzt, sowohl in der Skriptausgabe als auch im Syslog.
+
 ### Behoben
 
 - Addon-Paketbau: `codemap.md` auf allen Verzeichnisebenen aus Archiv und Prüfsummenmanifest ausschließen.

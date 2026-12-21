@@ -453,7 +453,7 @@ Dieses Skript sollte jeweils alle 23-87min laufen.
 
 Im Wochenmodus (`bWoechentlicheLogs=true`) verwendet das Skript den Montag der protokollierten Kalenderwoche als Datum im Dateinamen. Bei regelmäßigem Betrieb wird die neue Datei normalerweise auch an diesem Montag angelegt, sodass dies dem Erstellungsdatum entspricht. Im Tagesmodus (`bWoechentlicheLogs=false`) wird das Datum der Logeinträge verwendet. Die tatsächliche Zeitabdeckung ist anhand der Logeinträge zu bestimmen, nicht allein anhand des Dateinamens.
 
-Bei einem Schreibfehler gibt das Skript den betroffenen Dateinamen und die Fehlerausgabe aus und bricht sofort ab. Bereits teilweise geschriebene Daten werden dabei nicht zurückgesetzt. Fehlermeldungen werden zusätzlich per `logger` als `user.err` ins syslog (`/var/log/messages`) geschrieben. Der erfolgreiche Abschluss erscheint dort als `user.info`-Eintrag (`HK-Protokollsicherung: Alles fertig`).
+Bei einem Schreibfehler gibt das Skript den betroffenen Dateinamen und die Fehlerausgabe aus und bricht sofort ab. Bereits teilweise geschriebene Daten werden dabei nicht zurückgesetzt. Fehlermeldungen werden zusätzlich per `logger` als `user.err` ins syslog (`/var/log/messages`) geschrieben. Der erfolgreiche Abschluss erscheint dort als `user.info`-Eintrag (`HK-Protokollsicherung: Sicherung nach /media/usb0/ erfolgreich abgeschlossen`). Die Meldung verwendet den konfigurierten `pfad` und wird auch als Skriptausgabe ausgegeben.
 
 Sonderzeichen in Dateinamen und Fehlerausgaben werden für den Syslog-Aufruf maskiert, damit insbesondere Apostrophe die Übertragung der Fehlermeldung nicht verhindern.
 

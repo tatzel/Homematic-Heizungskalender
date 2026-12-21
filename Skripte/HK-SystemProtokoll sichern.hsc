@@ -1,6 +1,6 @@
 !// Sichern des Systemprotokolls auf dem USB Stick
 !//================================================================================================
-!// Stand:    08.12.2026
+!// Stand:    21.12.2026
 !// Autor:    Martin Richter    (heizkalender@m-ri.de) http://blog.m-ri.de/
 !// Projekt:  Helmut Diedrichs  (helmut@diedrichs.de) https://diedrichs.de
 !//------------------------------------------------------------------------------------------------
@@ -20,6 +20,7 @@
 !// Die Anzahl der zu erhaltenen LOG Dateien kann eingestellt werden.
 !// Eine Log-Datei wird ca. 250KB bis 1MB groß, je nach Anzahl der Schaltvorgänge.
 
+!// TT:  2026-12-21 Abschlussmeldung präzisieren und konfigurierten Sicherungspfad ausgeben.
 !// MRi: 2026-12-08 Bereits ermittelten Datenpunkt ohne erneuten ID-Aufruf verwenden.
 !// TT:  2026-12-03 Bekannte Sicherungsfehler zusätzlich optional alarmieren, gleiche aktive Meldung nicht erneut setzen.
 !//                 Betroffene Datei im Alarm benennen, technische Fehlerdetails weiterhin nur protokollieren.
@@ -563,5 +564,6 @@ if (zuSchreiben.Length()>0){
   if(DEBUG){WriteLine("Daten schreiben 3: Keine Daten zu schreiben " # dateiname);}
 }
 
-WriteLine("Alles fertig...");
-system.Exec("logger -p user.info 'HK-Protokollsicherung: Alles fertig'");
+string abschlussMeldung = "HK-Protokollsicherung: Sicherung nach " # pfad # " erfolgreich abgeschlossen";
+WriteLine(abschlussMeldung);
+system.Exec("logger -p user.info '" # abschlussMeldung.Replace("'", "'\\''") # "'");

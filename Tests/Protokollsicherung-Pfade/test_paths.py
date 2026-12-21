@@ -104,9 +104,25 @@ class PathTests(unittest.TestCase):
             'stmpDate = (stmpDate.ToTime().ToInteger()-((stmpDate.ToTime().Format("%u").ToInteger()-1)*86400)).ToTime().Format("%F");',
             'dateiname = pfad # prefix # aktDatum # ".log";',
             'letzterGeschriebenerDatensatz = stdout.Trim();',
-            "system.Exec(\"logger -p user.info 'HK-Protokollsicherung: Alles fertig'\");",
+            'WriteLine(abschlussMeldung);',
         ]:
             self.assertIn(unchanged, source)
+
+    def test_completion_message(self):
+        source = SOURCE.read_text()
+        message = re.search(r'^string abschlussMeldung = (.*);$', source, re.M).group(1)
+        logger = re.search(r'^system.Exec\(("logger -p user.info .*?)\);$', source, re.M).group(1)
+        for path in ['/media/usb0/', '/media/usb1/', "/media/O'Brien;$HOME`echo X`$(echo Y)/"]:
+            with self.subTest(path=path):
+                expected = 'HK-Protokollsicherung: Sicherung nach ' + path + ' erfolgreich abgeschlossen'
+                self.assertEqual(expression(message, {'pfad': path}), expected)
+                command = expression(logger, {'abschlussMeldung': expected})
+                run = subprocess.run(
+                    ['/bin/sh', '-c', 'logger() { printf "%s\\n" "$@"; }; ' + command],
+                    capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertEqual(run.stderr, '')
+                self.assertEqual(run.stdout.splitlines(), ['-p', 'user.info', expected])
 
     def test_negative_mutations(self):
         source = SOURCE.read_text()
