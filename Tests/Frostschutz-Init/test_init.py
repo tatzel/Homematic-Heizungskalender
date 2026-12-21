@@ -27,7 +27,7 @@ class InitTests(unittest.TestCase):
             "vl": ["", "0", "", "1"],
             "vu": ["", "", "", ""],
             "wr": ["", "Kein Alarm+Alarm", "", "Aus+Ein"],
-            "pr": ["0", "0", "1", "0"],
+            "pr": ["0", "0", "1", "1"],
         }
         for field in ("nm", "be", "tp", "vl", "vu", "wr", "pr"):
             with self.subTest(field=field):
@@ -54,7 +54,7 @@ class InitTests(unittest.TestCase):
             self.assertEqual(obj.State(), value)
             self.assertEqual(obj.ValueSubType(), subtype)
             self.assertEqual(obj.ValueType(), 3 if subtype == 20 else 1)
-            self.assertEqual(obj.settings["DPArchive"], name == "HK4-Log")
+            self.assertEqual(obj.settings["DPArchive"], name in ("HK4-Log", "HK4-Logging"))
         self.assertTrue(dom.objects[NAMES[1]].armed)
 
     def test_existing_objects_including_active_alarm_are_untouched(self):

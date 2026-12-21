@@ -699,6 +699,11 @@ Neuanlage TRUE wie bei den bisherigen Loggingvariablen. Sie steuert
 weder Anforderungen noch Alarmierung. DEBUG bleibt eine getrennte
 Skripteinstellung.
 
+Bei Neuanlage ist `HK4-Logging` sichtbar und protokolliert, entsprechend
+`HK1-Logging` bis `HK3-Logging`. Die Checkbox „protokolliert“ zeichnet Änderungen
+des Logging-Schalters auf; die Skriptmeldungen werden über `HK4-Log` ausgegeben.
+Bei vorhandenen Variablen bleiben die Einstellungen unverändert.
+
 Alle vier HK4-Variablen werden durch `HK-Init-Skript 4_Frostschutz.hsc`
 manuell eingerichtet und bleiben außerhalb der Installer-Metaskripte.
 Vorhandene Objekte und aktive Alarme werden nicht gelöscht oder zurückgesetzt.

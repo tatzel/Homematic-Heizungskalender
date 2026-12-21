@@ -15,6 +15,7 @@ Diese Datei **ergänzt** die Changelog-Blöcke in den Datei-Headern (`!// MRi:` 
 
 ### Geändert
 
+- Frostschutz-Initialisierung: `HK4-Logging` bei Neuanlage wie `HK1-Logging` bis `HK3-Logging` protokollieren; vorhandene Einstellungen weiterhin erhalten.
 - Addon-Version von 0.14.2 auf 0.14.3 erhöht.
 - Addon: Syslog standardmäßig auf 25 Zeilen begrenzen und 25 als Auswahl im Zeilenfilter ergänzen.
 - Protokollsicherung: Abschlussmeldung präzisiert und um den konfigurierten Sicherungspfad ergänzt, sowohl in der Skriptausgabe als auch im Syslog.
