@@ -349,7 +349,7 @@ Das Syslog zeigt die letzten Einträge aus dem Linux-Systemprotokoll der CCU (`/
 
 | Einstellung | Bedeutung |
 | ----------- | --------- |
-| Letzte Zeilen | Anzahl der angezeigten Zeilen (Standard: 50, max. 2000) |
+| Letzte Zeilen | Anzahl der angezeigten Zeilen (Standard: 25, max. 2000) |
 
 Die Anzeige entspricht einem `tail`: älteste Zeilen oben, neueste unten.
 

@@ -21,7 +21,7 @@ catch {
 # ---------------------------------------------------------------------------
 # Query-Parameter auslesen (GET)
 # ---------------------------------------------------------------------------
-set lines_to_show 50
+set lines_to_show 25
 
 set query_string ""
 catch {set query_string $env(QUERY_STRING)}
@@ -98,7 +98,7 @@ puts "    <form method=\"get\" action=\"syslog.cgi\">"
 puts {      <fieldset>}
 puts {        <legend>Filter</legend>}
 puts "        <label>Letzte Zeilen: <select name=\"n\">"
-foreach opt {50 100 200 500 1000 2000} {
+foreach opt {25 50 100 200 500 1000 2000} {
     if {$opt == $lines_to_show} {
         puts "          <option value=\"$opt\" selected>$opt</option>"
     } else {
