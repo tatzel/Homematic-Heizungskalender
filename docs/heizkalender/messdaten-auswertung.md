@@ -20,8 +20,10 @@ konvertieren, um sie extern auszuwerten.
 
 ### Dateien von der CCU kopieren
 
+`<CCU-IP>` durch die IP-Adresse der eigenen CCU ersetzen.
+
 ```bash
-scp -r root@192.168.2.130:/media/usb0/measurement/ logs/measurement/
+scp -r "root@<CCU-IP>:/media/usb0/measurement/" logs/measurement/
 ```
 
 ### Nutzung
